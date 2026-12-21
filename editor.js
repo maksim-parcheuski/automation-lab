@@ -149,24 +149,43 @@ function describeValue(value) {
 }
 
 function studio(game) {
-  const draftKey = `qa-evolution:code:${game.id}`;
+  const draftKey = profileKey(`qa-evolution:code:${game.id}`);
   let initial = game.starter;
-  try { initial = localStorage.getItem(draftKey) ?? initial; }
+  try { initial = pilotStorage.getItem(draftKey) ?? initial; }
   catch (error) { storageError(error); }
   const input = codeEditor(initial);
   const note = document.createElement("small");
   note.className = "draft";
   controls.append(note);
-  function saveDraft() {
+  let draftRevision = 0;
+  async function saveDraft() {
+    const revision = ++draftRevision;
     try {
-      if (input.value === game.starter) localStorage.removeItem(draftKey);
-      else localStorage.setItem(draftKey,input.value);
-      note.textContent = input.value === game.starter ? tr("Example of reference") : tr("The code is saved in the browser");
+      if (input.value === game.starter) pilotStorage.removeItem(draftKey);
+      else pilotStorage.setItem(draftKey,input.value);
+      await cacheWrites;
+      if (revision!==draftRevision) return;
+      if (cacheFailure) throw cacheFailure;
+      note.textContent = input.value === game.starter ? tr("Starter code") : tr("The code is saved in the browser");
     } catch (error) {
       note.textContent = `${tr("Code not saved")}: ${error.message}`;
     }
   }
-  note.textContent = initial === game.starter ? tr("Example of reference") : tr("Code restored");
+  note.textContent = initial === game.starter ? tr("Starter code") : tr("Code restored");
+  const entry = journal?.entries[game.id];
+  let restore;
+  if (entry?.passed && entry.code!==undefined) {
+    restore = action(tr("Load saved solution"),()=>{
+      if (input.value!==game.starter && !confirm(tr("Replace your current draft with the saved solution?"))) return;
+      input.value = entry.code;
+      input.dispatchEvent(new Event("input"));
+      input.focus();
+    });
+    const updateRestore = ()=>{ restore.hidden = input.value===entry.code; };
+    input.addEventListener("input",updateRestore);
+    updateRestore();
+    controls.append(restore);
+  }
   input.addEventListener("input",saveDraft);
   input.onkeydown = event => {
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
@@ -209,6 +228,7 @@ function studio(game) {
     activeRun = run;
     go.disabled = true;
     input.readOnly = true;
+    if (restore) restore.disabled = true;
     $("trace").textContent = tr("Checking…");
     try {
       const results = await execute(input.value,game,run.signal);
@@ -238,6 +258,7 @@ function studio(game) {
         activeRun = undefined;
         go.disabled = false;
         input.readOnly = false;
+        if (restore) restore.disabled = input.disabled;
       }
     }
   };

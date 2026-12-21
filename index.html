@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="crew.css">
   <script defer src="translations.js"></script>
   <script defer src="cloud.js"></script>
+  <script defer src="profiles.js"></script>
   <script defer src="locale.js"></script>
   <template id="application">
   <script defer src="lessons.js"></script>
@@ -34,6 +35,9 @@
   <script defer src="galaxy.js"></script>
   <script defer src="journal.js"></script>
   <script defer src="crew.js"></script>
+  <script defer src="fleet.js"></script>
+  <script defer src="hangar.js"></script>
+  <script defer src="operations.js"></script>
   <script defer src="checks.js"></script>
   <script defer src="lab.js"></script>
   </template>
@@ -52,10 +56,16 @@
           <option lang="en" value="en">English</option>
         </select>
       </label>
-      <button id="applyLanguage" hidden>Apply language</button>
     </div>
   </header>
   <main>
+    <div id="profileConflict" role="alert" hidden>
+      <p>Two devices have different changes.</p>
+      <button id="keepCloud">Use cloud version</button>
+      <small id="cloudSummary"></small>
+      <button id="keepLocal">Keep this device’s version</button>
+      <small id="localSummary"></small>
+    </div>
     <section id="map" aria-labelledby="mapTitle">
       <div class="atlasHeading">
         <h1 id="mapTitle" tabindex="-1">World map</h1>
@@ -66,11 +76,27 @@
         </div>
       </div>
       <div class="crewLinks">
+        <button id="dockLink" aria-controls="hangar">Hangar</button>
+        <button id="orbitLink" hidden>Team orbit</button>
         <button id="journalLink">Flight log</button>
         <button id="captainLink">Captain’s dashboard</button>
         <button id="orders" hidden></button>
         <button id="invitePrompt" hidden>✦ Accept the invitation</button>
       </div>
+      <section id="operations" hidden aria-labelledby="orbitName">
+        <div class="crewToolbar">
+          <h2 id="orbitName" tabindex="-1"></h2>
+          <button id="leaveOrbit">Leave orbit</button>
+        </div>
+        <div id="orbitStatus" role="status"></div>
+        <div id="orbitStation"></div>
+        <section id="expedition" hidden></section>
+        <div id="squad"></div>
+        <div class="opsGrid">
+          <section id="raid"></section>
+          <section><h2>Team channel</h2><ol id="teamFeed"></ol></section>
+        </div>
+      </section>
       <div class="mapActions">
         <button id="resume" hidden></button>
         <button id="signal">✦ A signal from space</button>
@@ -93,8 +119,19 @@
       <div id="itinerary" hidden></div>
       <details id="hangar">
         <summary>Hangar · Customize rocket</summary>
-        <p>Choose a hull. Complete missions to unlock colors without spending stars.</p>
-        <div id="paints"></div>
+        <div id="dryDock">
+          <div id="shipPreview" aria-hidden="true"></div>
+          <div id="outfitter">
+            <h2>Quantum Credits</h2>
+            <div id="walletStatus" role="status"></div>
+            <div id="modules"></div>
+            <details id="ledger" hidden><summary>Transaction history</summary><div id="transactions"></div></details>
+          </div>
+        </div>
+        <h2 id="hullTitle">Ship model</h2>
+        <div id="hulls" role="group" aria-labelledby="hullTitle"></div>
+        <p id="paintTitle">Choose a color. Complete missions to unlock more colors without spending stars.</p>
+        <div id="paints" role="group" aria-labelledby="paintTitle"></div>
       </details>
       <div class="profile" id="profile">
         <section><h2>Skills</h2><p>Tasks completed on each topic</p><div id="skills"></div></section>
@@ -104,50 +141,70 @@
     <section id="bridge" hidden aria-labelledby="bridgeTitle">
       <button id="bridgeBack">← World map</button>
       <button id="switchRole"></button>
-      <h1 id="bridgeTitle" tabindex="-1"></h1>
+      <div class="bridgeWindow">
+        <div id="instruments" hidden>
+          <div id="radar" aria-hidden="true"></div>
+          <span>QA–01 / <span>Command deck</span></span>
+        </div>
+        <h1 id="bridgeTitle" tabindex="-1"></h1>
+        <div id="crewTelemetry" hidden>
+          <div><b id="crewCount">0</b> <span>Crew</span></div>
+          <div><b id="victories">0</b> <span>Completed missions</span></div>
+          <div><b id="unanswered">0</b> <span>Unanswered SOS</span></div>
+        </div>
+      </div>
       <p id="notice" role="status"></p>
+      <p id="profileStatus" role="status"></p>
+      <button id="retryProfile" hidden>Retry</button>
       <div id="inbox" hidden></div>
       <div id="cloud"></div>
       <div id="crewNews" hidden role="status"></div>
       <div id="pilot">
+        <div id="myTeams" hidden></div>
         <div class="console">
           <label>Call sign <input id="alias" maxlength="40" placeholder="Astronaut"></label>
-          <label><input type="checkbox" id="includeCode"> Include the latest passing solutions from the editor</label>
-          <small>The report includes your call sign, progress, explanations, SOS and statistics. Review the contents before sharing.</small>
-          <details id="fileExchange">
-            <summary>File exchange and backup</summary>
-            <div class="crewLinks">
-            <button id="downloadLog">Download report JSON</button>
-            <button id="readReply">Accept the captain's response</button>
-            <button id="restoreLog">Restore progress</button>
-            </div>
-          </details>
         </div>
         <div id="myStats"></div>
       </div>
       <div id="captain" hidden>
-        <div class="console">
-          <div class="crewRadar">
-            <div id="radar" aria-hidden="true"></div>
-            <div><b>Crew</b>
-              <p>Import learner reports. They stay in this browser, separate from your progress.</p>
-            </div>
+        <div id="stations" role="group" aria-label="Command deck">
+          <button aria-controls="crewDeck"><span aria-hidden="true">◈</span> <span>Crew</span></button>
+          <button aria-controls="teamDeck" id="teamStation" hidden>Fleet</button>
+          <button aria-controls="mapDeck"><span aria-hidden="true">◎</span> <span>Crew map</span></button>
+          <button aria-controls="sosDeck">SOS <b id="signalCount">0</b></button>
+          <button aria-controls="accessDeck" id="accessStation" hidden><span aria-hidden="true">⬡</span> <span>Access</span></button>
+        </div>
+        <div class="console" id="crewDeck">
+          <div class="crewToolbar">
+            <h2>Crew manifest</h2>
           </div>
-          <button id="loadCrew">Import JSON reports</button>
-          <div id="crewSummary"></div>
+          <input id="crewSearch" type="search" maxlength="80" aria-label="Search by call sign, GitHub or pilot ID" placeholder="Search by call sign, GitHub or pilot ID" hidden>
           <label id="sosFilter" hidden><input type="checkbox" id="onlySOS"> Only requests for SOS</label>
-          <details id="fleet" hidden>
-            <summary>Crew map</summary>
+          <div id="crewPages" class="crewToolbar" hidden>
+            <button id="crewPrev">Previous</button>
+            <small id="crewRange" role="status"></small>
+            <button id="crewNext">Next</button>
+          </div>
+          <div id="roster"></div>
+        </div>
+        <div class="console" id="mapDeck" hidden>
+          <h2>Crew map</h2>
+          <small id="emptyFleet">No reports yet. Invite a learner.</small>
+          <div id="fleet" hidden>
             <select id="fleetPilot" aria-label="Learner on the map"></select>
             <small>★ Passed missions · ↗ Last reported activity, not online status. Select a planet to review.</small>
             <div id="fleetPlanets"></div>
             <div id="fleetDetail" tabindex="-1"></div>
-          </details>
-          <div id="roster"></div>
+          </div>
         </div>
+        <div class="console" id="sosDeck" hidden>
+          <h2>Distress signals</h2>
+          <div id="crewSummary"></div>
+        </div>
+        <div id="teamDeck" hidden></div>
+        <div id="accessDeck" hidden></div>
         <div id="review"></div>
       </div>
-      <input type="file" hidden id="crewFiles" accept=".json,application/json">
     </section>
     <section id="course" hidden aria-labelledby="courseTitle">
       <button id="home">← World map</button>
@@ -178,6 +235,7 @@
     <button id="back">← World map</button>
     <button id="toCourse">Course</button>
     <button id="askCaptain" aria-controls="logNote" aria-expanded="false">SOS · Ask for help</button>
+    <button id="missionOrbit" hidden>Team orbit</button>
     <span id="routeLabel" hidden></span>
     <nav aria-label="Mini-games"></nav>
     <section class="panel">
@@ -212,8 +270,19 @@
       </div>
     </section>
     </div>
-    <footer>Game Lab <span id="syncState" role="status"></span><span id="storage">Progress is saved in this browser</span></footer>
+    <footer>Game Lab <span id="syncState" role="status"></span><span id="teamSyncState" role="status"></span><span id="storage">Progress is saved in this browser</span></footer>
   </main>
   <dialog id="checkpoint" aria-labelledby="checkTitle"></dialog>
+  <dialog id="orbitPicker" aria-labelledby="pickTitle">
+    <h2 id="pickTitle">Team orbit</h2>
+    <p>Joining shares your call sign, ship, rank, role and current project world with the team. Signals are visible to everyone in the team.</p>
+    <div id="orbitChoices"></div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <dialog id="projectChannel" aria-labelledby="channelTitle">
+    <h2 id="channelTitle"></h2>
+    <div id="channelBody"></div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
 </body>
 </html>

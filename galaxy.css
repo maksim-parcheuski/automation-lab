@@ -7,6 +7,7 @@ body:has(#map:not([hidden])) header{padding-bottom:16px}
 #viewMode button{color:var(--soft);background:none;border-color:transparent}
 #viewMode [aria-pressed=true]{background:#393560;color:#fff}
 #map .mapActions{gap:9px;margin-bottom:16px}
+#map #resume{min-height:44px;max-width:100%;text-align:left;overflow-wrap:anywhere}
 #signal{color:#ffe594;border-color:#846849;background:#32283a}
 #galaxy{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;border:1px solid #454267;
   background:radial-gradient(ellipse at 72% 70%,#53288566,transparent 50%),
@@ -79,11 +80,81 @@ body:has(#map:not([hidden])) header{padding-bottom:16px}
 #ship .exhaust{transform-origin:40px 72px;animation:engine .24s alternate infinite}
 #hangar{padding:15px 19px;border:1px solid var(--edge);border-radius:17px;background:#19192c;margin-top:16px}
 #hangar p{color:var(--soft);font-size:14px}
-#paints{display:flex;flex-wrap:wrap;gap:10px}
-#paints button{display:grid;place-items:center;flex:1 1 140px;gap:7px;font-size:13px}
-#paints [aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#1b373a}
-#paints button>svg{width:47px;transform:rotate(24deg)}
-#paints button:enabled:hover>svg{transform:rotate(33deg) translateY(-4px)}
+#hangar{scroll-margin-top:16px}
+#dockLink,#walletStatus{color:var(--gold)}
+#dryDock{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr);gap:18px;margin:18px 0}
+#shipPreview,.stationArt{display:grid;place-items:center;border-radius:18px;border:1px solid #414666;
+  background:repeating-radial-gradient(circle,transparent 0 29px,#92a3ff1c 30px 31px),radial-gradient(circle,#323864,#0a0e21 75%)}
+#shipPreview{min-height:205px;max-height:320px}
+#shipPreview>svg{width:min(49%,144px);transform:rotate(24deg);filter:drop-shadow(0 0 12px #7689ff77)}
+.module{display:none}
+.has-aegis .aegis,.has-delta .delta,.has-orbit .orbit,.has-nova .nova{display:inline}
+.has-ion .exhaust{fill:#42eaff;filter:drop-shadow(0 0 6px cyan)}
+#walletStatus{font-size:14px;margin:8px 0}
+#walletStatus>div{margin-top:8px;color:var(--mint)}
+#walletStatus progress{width:100%;accent-color:var(--mint)}
+#modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#modules button{display:grid;gap:6px;overflow-wrap:anywhere}
+#modules [aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#17363e}
+#transactions{max-height:220px;overflow:auto;font-size:14px}
+#transactions>div{display:flex;justify-content:space-between;gap:12px;padding:8px;border-bottom:1px solid var(--edge)}
+#transactions b{white-space:nowrap;color:var(--gold)}
+.crewStation{padding:12px;border-radius:14px;background:#101327;overflow:hidden}
+.crewStation small{display:block;margin-top:6px}
+.stationArt{float:left;margin-right:14px;width:106px;height:84px;position:relative}
+.stationArt i{position:absolute;border:2px solid #94f7ea;border-radius:50%;width:32px;height:32px;background:radial-gradient(circle,#aff7fd,#252d5d 45%,#6e7dba);z-index:2}
+.stationArt i:nth-child(2){z-index:1;width:86px;height:18px;border-radius:2px;background:repeating-linear-gradient(90deg,#3f5cb0 0 7px,#90c0ff 8px);transform:rotate(-20deg)}
+.stationArt i:nth-child(3){width:14px;height:60px;border-radius:6px;z-index:1;transform:rotate(-20deg);background:#ebbd65}
+.stationArt i:nth-child(4){width:68px;height:68px;background:none;border:4px double #c2a7ff;box-shadow:0 0 12px #9482ff}
+@media(max-width:600px){#dryDock{grid-template-columns:minmax(0,1fr)}#modules button{padding:10px 6px}#shipPreview>svg{width:112px}}
+#operations,#orbitPicker{background:radial-gradient(ellipse at 5% 0,#242a51,transparent 55%),#11152b;color:inherit;border:1px solid #464e78;border-radius:20px;padding:18px;overflow-wrap:anywhere}
+#operations{margin:14px 0}
+#orbitPicker{width:min(480px,94%)}
+#orbitPicker::backdrop{background:#070710df}
+#orbitChoices,#squad,.opsGrid,#raid{display:grid;gap:12px}
+#orbitChoices,#squad,.opsGrid{margin:14px 0}
+#orbitChoices button,#raid button{background:var(--mint);color:#11152b;min-height:44px}
+#orbitStatus{color:var(--gold);margin:10px 0}
+#expedition{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:14px 0;padding:14px;border:1px solid #476c78;background:#142534;border-radius:16px}
+#expedition progress{flex:1;min-width:80px;max-width:100%;accent-color:var(--mint)}
+#expedition small{flex-basis:100%;color:var(--soft)}
+#expedition button{max-width:100%;overflow-wrap:anywhere;min-height:44px;color:var(--mint)}
+#orbitStation .crewStation{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+#orbitStation .stationArt{grid-row:span 2}
+#squad{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));align-items:start}
+#squad details,.opsGrid section{border-radius:14px;border:1px solid var(--edge);padding:14px;background:#1a2039;min-width:0}
+#squad summary{display:flex;align-items:center;gap:12px;white-space:pre-line;margin:0}
+#squad summary:after{content:"+";margin-left:auto;font-size:20px}
+#squad [open] summary:after{content:"−"}
+#squad .crewLinks{margin:12px 0 0}
+.orbitShip{display:block;width:38px;flex:none;transform:rotate(22deg)}
+.orbitShip svg{display:block;width:100%}
+.orbitMarker{position:absolute;top:20px;left:62%;display:grid;justify-items:center;max-width:38%;pointer-events:none}
+.orbitMarker .orbitShip{width:28px;animation:pilot 3s ease-in-out infinite}
+.orbitMarker small{background:#101128e8;border-radius:6px;padding:3px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opsGrid{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}
+#teamFeed{max-height:320px;overflow:auto;padding:0;list-style:none}
+#teamFeed li{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--edge);font-size:14px}
+#teamFeed small,#operations small,#raid p{color:var(--soft)}
+#raid{align-content:start}
+#raid p,#raid pre{margin:0}
+#raid pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#raid form{display:flex;gap:8px}
+#raid input{background:#0b1124;font:inherit;color:inherit;border:1px solid #666992;padding:10px;border-radius:10px;flex:1;min-width:0}
+.raidCore{display:grid;place-items:center;width:104px;height:104px;margin:auto;position:relative}
+.raidCore:before{content:"";width:46px;height:46px;transform:rotate(45deg);background:radial-gradient(circle,#fff 5%,#ff997d 15%,#431734 40%,#be59c5);border:2px solid #f589ad;box-shadow:0 0 22px #fa569d80}
+.raidCore[data-stage="3"]:before{filter:hue-rotate(164deg)}
+.raidCore i{position:absolute;inset:0;border-radius:50%;border:2px dashed #ed83cb;animation:spinOrbit 20s linear infinite}
+.raidCore i:nth-child(2){inset:6px;animation-direction:reverse}
+.raidCore i:nth-child(3){inset:12px}
+#hulls,#paints{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#paints{grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr))}
+#hulls button,#paints button{display:grid;place-items:center;gap:7px;font-size:14px;padding:12px 6px;overflow-wrap:anywhere}
+#hulls [aria-pressed=true],#paints [aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#1b373a}
+#hulls button>svg{width:min(72px,85%);transform:rotate(15deg);transition:transform .2s}
+#hulls button:hover>svg{transform:rotate(24deg) translateY(-4px)}
+#paints i{width:48px;height:14px;border-radius:10px;background:linear-gradient(115deg,var(--nose) 50%,var(--fins) 50%)}
+@media(max-width:600px){#hulls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .flying #ship>svg{animation:none}
 .flying .target .globe{box-shadow:0 0 42px var(--tint)}
 #telemetry{min-height:81px;padding:14px 22px;background:#17192fdf;border-top:1px solid #454267}

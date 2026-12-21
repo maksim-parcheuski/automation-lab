@@ -208,7 +208,7 @@ function machine(mode) {
       group.append(button);
     }
   }
-  options(tr("Entrance"),[-3,-1,0,2,5],input,n => input=n);
+  options(tr("Input"),[-3,-1,0,2,5],input,n => input=n);
   if (testing) options(tr("Expected response"),[-6,-2,0,4,10],expected,n => expected=n);
   const code = document.createElement("pre");
   controls.append(code);
@@ -227,11 +227,11 @@ function machine(mode) {
       else $("feedback").textContent = tr("Here's the right answer. Try another number.");
       return;
     }
-    const verdict = n => `${n} · ${n === expected ? tr("✓ passed") : tr("✗ fell")}`;
+    const verdict = n => `${n} · ${n === expected ? tr("✓ passed") : tr("✗ failed")}`;
     output.textContent = `${tr("Correct")}: ${verdict(target)}\n${tr("Broken")}: ${verdict(actual)}`;
     if (target !== expected || actual === expected) wrongChoice();
     if (target !== expected) $("feedback").textContent = tr("Test rejects correct answer. Check the expected number.");
-    else if (actual === expected) $("feedback").textContent = tr("Both cars passed the test. Choose an entrance that distinguishes them.");
+    else if (actual === expected) $("feedback").textContent = tr("Both versions passed. Find an input where their results differ.");
     else win();
   };
 }

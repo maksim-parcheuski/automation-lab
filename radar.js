@@ -2,13 +2,13 @@
 
 const radarCases = [
   {
-    topic:"radar-edge",name:tr("Thread"),title:tr("One extra step"),
-    lesson:tr("Border checks distinguish strict checks from non-strict checks."),
-    intro:tr("Shield is activated when charged from 5. AI checked in 4 and 6. Find one charge on which an incorrect shield will reveal itself."),
+    topic:"radar-edge",name:tr("Threshold"),title:tr("One extra step"),
+    lesson:tr("A boundary test checks what happens exactly at the threshold."),
+    intro:tr("The shield should activate at 5 units or more. The AI tested 4 and 6. You have one more test before launch. Which charge will expose the bug?"),
     inputs:[3,4,5,6,7],budget:1,expected:x=>x>=5,
-    bugs:[[tr("We've ruled out the threshold: x > 5"),x=>x>5]],
-    hint:tr("What's going on right on the doorstep?"),win:tr("Only 5 distinguish > from >=. Checks on both sides without the border itself missed a mistake."),
-    discuss:tr("If the threshold changes to 10, What three values will you choose and why?")
+    bugs:[[tr("Threshold excluded: x > 5"),x=>x>5]],
+    hint:tr("Try the exact charge at which the shield should turn on."),win:tr("At 5, the rule x >= 5 turns the shield on. The faulty rule x > 5 leaves it off. Both rules agree at 4 and 6."),
+    discuss:tr("If the threshold moves to 10, which three values would you test and why?")
   },
   {
     topic:"radar-band",name:tr("corridor"),title:tr("Two edges of the lock"),
@@ -172,7 +172,7 @@ function bugRadar(game) {
       button.setAttribute("aria-pressed",selected.has(i));
       button.disabled = !selected.has(i) && selected.size===game.budget;
     });
-    expected.textContent = selected.size ? [...selected].map(i=>`${radarValue(game.inputs[i])} → ${radarValue(game.expected(game.inputs[i]))}`).join("\n") : tr("Choose the entrance → You'll see");
+    expected.textContent = selected.size ? [...selected].map(i=>`${radarValue(game.inputs[i])} → ${radarValue(game.expected(game.inputs[i]))}`).join("\n") : tr("Choose an input to see the expected result.");
     $("trace").textContent = `${tr("Signals")}: ${selected.size} / ${game.budget} · ${tr("Press again to remove")}`;
     go.disabled = !selected.size;
     $("feedback").textContent = "";
@@ -194,7 +194,7 @@ function bugRadar(game) {
       dots[i].className = hit ? "found" : "unknown";
       targets[i].className = hit ? "caught" : "missed";
       targets[i].textContent = hit ?
-        `✓ ${hit.name}\n${radarValue(hit.input)} → ${radarValue(hit.actual)} ${tr("instead")} ${radarValue(hit.expected)}` :
+        `✓ ${hit.name}\n${radarValue(hit.input)} → ${radarValue(hit.actual)} ${tr("instead of")} ${radarValue(hit.expected)}` :
         `○ ${tr("Version")} ${i+1} ${tr("passed all the selected tests")}`;
     });
     $("trace").textContent = `${tr("Found")}: ${hits.filter(Boolean).length} / ${hits.length}`;

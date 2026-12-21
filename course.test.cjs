@@ -11,7 +11,8 @@ const context = vm.createContext({
   structuredClone,
   localStorage: {
     getItem:key=>storage.get(key) ?? null,
-    setItem:(key,value)=>storage.set(key,value)
+    setItem:(key,value)=>storage.set(key,value),
+    removeItem:key=>storage.delete(key)
   }
 });
 for (const file of scripts) {
@@ -32,7 +33,7 @@ test("each world has a three-question check with runnable JS examples and varyin
     assert.equal(questions.length,3);
     assert.notDeepEqual(questions.map(q=>q[2]),checkQuestions(id,39,3).map(q=>q[2]));
     for (const [prompt,code,expected] of questions) {
-      assert.ok(prompt && code && Number.isSafeInteger(expected) && expected>=0,id);
+      assert.ok(prompt && code && Number.isSafeInteger(expected) && (expected>=0 || world.engine==="machine"),id);
       if (code.includes("return ")) {
         assert.equal(await vm.runInNewContext(`(async()=>{${code}})()`),expected,code);
       }
@@ -40,7 +41,34 @@ test("each world has a three-question check with runnable JS examples and varyin
   }
 });
 
-test("a wrong choice survives export and a retry cannot erase the first score",()=>{
+test("first flight checkpoints use the machines already encountered and explain missed answers",()=>{
+  const questions = vm.runInContext("checkQuestions",context);
+  for (const [a,b] of [[10,2],[49,9]]) {
+    const machine = questions("test",a,b);
+    const shield = questions("radar-edge",a,b);
+    for (const set of [machine,shield,questions("loop",a,b)]) {
+      assert.equal(set.length,3);
+      assert.ok(set.every(([,,,explanation])=>explanation));
+    }
+    assert.equal(machine[1][2],-2*b);
+    const candidates = machine[2][1].split(", ").map(Number);
+    assert.deepEqual(candidates.filter(x=>x*2!==Math.abs(x*2)),[machine[2][2]]);
+    assert.equal(shield[0][2],a);
+    assert.equal(shield[1][2],a+b-1);
+    assert.ok(shield.every(([,code])=>!code.includes("?")));
+  }
+});
+
+test("orbit markers group pilots by world without including docked pilots or parsing names",()=>{
+  const groupPilots = vm.runInContext("groupPilots",context);
+  const pilots = [{location:"step",name:"QA + Dev"},{location:""},{location:"step",name:"Nova"},{location:"color"}];
+  const groups = groupPilots(pilots);
+  assert.equal(groups.size,2);
+  assert.deepEqual([...groups.get(0)],[pilots[0],pilots[2]]);
+  assert.deepEqual([...groups.get(1)],[pilots[3]]);
+});
+
+test("mistakes stay in the report without triggering an exam; checkpoints retain the first score",()=>{
   const {checkDue,emptyCheck,gradeCheck} = vm.runInContext("({checkDue,emptyCheck,gradeCheck})",context);
   const log = {...course.newPacket("report","00000000-0000-4000-a000-000000000001"),name:""};
   const item = course.newEntry();
@@ -48,11 +76,15 @@ test("a wrong choice survives export and a retry cannot erase the first score",(
   assert.equal(checkDue("intro",item),false);
   item.check = {...emptyCheck(),mistakes:1};
   const report = course.checkPacket(JSON.parse(JSON.stringify(course.reportFor(log,false))),"report");
-  assert.equal(checkDue("intro",report.entries.intro),true);
+  assert.equal(report.entries.intro.check.mistakes,1);
+  assert.equal(checkDue("intro",report.entries.intro),false);
+  assert.equal(checkDue("pw-locator",item),false);
+  assert.equal(checkDue("intro",item,{request:10}),true);
   item.check = gradeCheck(item.check,0,2);
-  assert.equal(checkDue("intro",item),true);
-  item.check = gradeCheck(item.check,0,3);
   assert.equal(checkDue("intro",item),false);
+  assert.equal(checkDue("loop",item),true);
+  item.check = gradeCheck(item.check,0,3);
+  assert.equal(checkDue("loop",item),false);
   assert.equal(item.check.first,2);
   assert.equal(item.check.attempts,2);
   assert.equal(item.check.mistakes,1);
@@ -78,6 +110,547 @@ test("past stars survive; each captain request requires its own passing score",(
   assert.throws(()=>course.checkPacket(plan,"reply"));
 });
 
+test("fleet progress shares metrics but no code, project requests or personal messages",()=>{
+  const progress = vm.runInContext("fleetProgress",context);
+  const entry = {...course.newEntry(),note:"private",sos:true,sosAt:40,code:"private",passed:10,
+    check:{attempts:1,first:3,last:3,mistakes:0,request:123}};
+  const snapshot = progress({pilot:"one",name:"Nova",updated:5,entries:{step:entry}});
+  assert.deepEqual(JSON.parse(JSON.stringify(snapshot.progress.step)),{
+    runs:0,hints:0,passed:10,check:{attempts:1,first:3,last:3,mistakes:0}
+  });
+});
+
+test("team sync retries a failed snapshot only for its original account and pilot",async()=>{
+  const sends = [];
+  const client = {from:()=>({
+    update(data){ sends.push(data.revision); return this; },
+    eq(){ return this; },
+    lte(){ return sends.length===1 ? {error:new Error("offline")} : {error:null}; }
+  })};
+  const sync = vm.runInContext(`(client,id,pilot,updated,retry)=>{
+    cloudClient=client;
+    cloudUser={id};
+    journal={pilot,updated,entries:{}};
+    return syncTeamProgress(retry);
+  }`,context);
+  try {
+    await assert.rejects(sync(client,"owner","pilot",10,false),/offline/);
+    await sync(client,"other","pilot",12,true);
+    await sync(client,"owner","other",12,true);
+    assert.deepEqual(sends,[10]);
+    await sync(client,"owner","pilot",12,true);
+    await sync(client,"owner","pilot",12,true);
+    assert.deepEqual(sends,[10,12]);
+  } finally {
+    vm.runInContext("cloudUser=cloudClient=journal=undefined",context);
+  }
+});
+
+test("two wins during a team upload deliver the newest snapshot last",async()=>{
+  const sends = [];
+  let release;
+  const first = new Promise(resolve=>{ release=resolve; });
+  const client = {from:()=>({
+    update(data){ sends.push(data.revision); return this; },
+    eq(){ return this; },
+    lte(){ return sends.length===1 ? first : {error:null}; }
+  })};
+  const sync = vm.runInContext(`async (client,release)=>{
+    cloudClient=client;
+    cloudUser={id:"owner"};
+    journal={pilot:"pilot",updated:10,entries:{}};
+    try {
+      const first=syncTeamProgress();
+      journal.updated=11;
+      const second=syncTeamProgress();
+      journal.updated=12;
+      const third=syncTeamProgress();
+      release({error:null});
+      await Promise.all([first,second,third]);
+      await syncTeamProgress(true);
+    } finally { cloudUser=cloudClient=journal=undefined; }
+  }`,context);
+  await sync(client,release);
+  assert.deepEqual(sends,[10,12]);
+});
+
+test("cloud lists follow the actual server page cap and never hide a failed page",async()=>{
+  const readPages = vm.runInContext("readPages",context);
+  const rows = [1,2,3,4,5];
+  let failure;
+  const select = options=>({
+    order(){ return this; },
+    range(start,end){
+      if (start && failure) return {error:failure};
+      return {data:rows.slice(start,Math.min(end+1,start+2)),count:options.count ? rows.length : null};
+    }
+  });
+  assert.deepEqual([...await readPages(select,["pilot"])],rows);
+  failure = new Error("connection lost");
+  await assert.rejects(readPages(select,["pilot"]),failure);
+});
+
+test("crew search combines the full roster with the SOS filter and supports GitHub handles",()=>{
+  const matches = vm.runInContext("crewMatches",context);
+  const members = Array.from({length:500},(_,i)=>({report:{
+    pilot:`id-${i}`,name:`Pilot ${i}`,entries:{step:{sos:i%20===0}}
+  }}));
+  members[499].report.github = "LateArrival";
+  assert.deepEqual(matches(members," @latearrival ",false),[members[499]]);
+  assert.deepEqual(matches(members,"id-480",true),[members[480]]);
+  assert.deepEqual(matches(members,"pilot 499",true),[]);
+  assert.equal(matches(members,"",true).length,25);
+});
+
+test("captain polling skips unchanged reports but reloads revised replies and locally removed pilots",async()=>{
+  const requested = [];
+  const reports = ["unchanged","changed","deleted"].map(pilot=>({pilot,sync_revision:"v1"}));
+  const client = {from(table) {
+    let rows = table==="qa_reports" ? reports : [{pilot:"changed",sync_revision:"v2"}];
+    return {
+      select(){ return this; },eq(){ return this; },order(){ return this; },
+      in(column,ids){
+        requested.push([...ids]);
+        rows = rows.filter(row=>ids.includes(row[column]));
+        return this;
+      },
+      range(){ return {data:rows,count:rows.length}; }
+    };
+  }};
+  const run = vm.runInContext(`async client=>{
+    cloudUser={id:"captain"};
+    cloudClient=client;
+    try {
+      for (const pilot of ["unchanged","changed","deleted"]) {
+        crew[pilot]={};
+        crewRevisions.set(pilot,{member:crew[pilot],report:"v1"});
+      }
+      delete crew.deleted;
+      await crewChanges("captain");
+    } finally {
+      crewRevisions.clear();
+      delete crew.unchanged;
+      delete crew.changed;
+      cloudClient=cloudUser=undefined;
+    }
+  }`,context);
+  await run(client);
+  assert.deepEqual(requested,[["changed","deleted"],["changed","deleted"]]);
+});
+
+async function installTestSchema(exec) {
+  await exec(`
+    create schema auth;
+    create role anon;
+    create role authenticated;
+    grant usage on schema auth to authenticated;
+    create table auth.users(id uuid primary key);
+    create table auth.identities(user_id uuid,provider text,provider_id text);
+    create function auth.uid() returns uuid language sql as $$select current_setting('app.uid')::uuid$$;
+  `);
+  for (const name of ["supabase","russian-access","fleet","economy","operations","profiles"]) {
+    await exec(read(`${name}.sql`));
+  }
+}
+
+if (process.env.QA_LOAD_TESTS==="1") {
+  test("concurrent PostgreSQL sessions: team orbit, private feedback and reward races",async t=>{
+    const Postgres = require("embedded-postgres").default;
+    const directory = fs.mkdtempSync("/tmp/qa-flight-");
+    const server = new Postgres({
+      databaseDir:directory,persistent:false,user:"postgres",password:crypto.randomUUID(),
+      authMethod:"scram-sha-256",postgresFlags:["-h","","-k",directory],onLog:()=>{}
+    });
+    await server.initialise();
+    await server.start();
+    const clients = [];
+    t.after(async()=>{
+      await Promise.all(clients.map(client=>client.end()));
+      await server.stop();
+    });
+    async function connect() {
+      const client = server.getPgClient("postgres",directory);
+      await client.connect();
+      clients.push(client);
+      return client;
+    }
+    const admin = await connect();
+    await installTestSchema(sql=>admin.query(sql));
+    const captain = crypto.randomUUID();
+    const team = crypto.randomUUID();
+    const pilots = Array.from({length:500},()=>crypto.randomUUID());
+    const progress = Object.fromEntries(course.lessons.map(({id},index)=>[id,{
+      passed:1700000000000+index,runs:index%10+1,hints:index%3
+    }]));
+    await admin.query("insert into auth.users select unnest($1::uuid[])",[[captain,...pilots]]);
+    await admin.query("insert into qa_teams(id,name,captain,route) values ($1,'Test flight',$2,'step')",[team,captain]);
+    await admin.query(`insert into qa_members(team,learner,pilot,progress)
+      select $1,id,gen_random_uuid(),$2 from auth.users where id<>$3`,[team,JSON.stringify(progress),captain]);
+    async function login(id) {
+      const client = await connect();
+      await client.query("select set_config('app.uid',$1,false)",[id]);
+      await client.query("set role authenticated");
+      return client;
+    }
+    const [lead,otherTab,...crew] = await Promise.all([captain,captain,...pilots.slice(0,20)].map(login));
+    const orbit = async (client,cmd,payload={})=>{
+      const {rows} = await client.query("select qa_orbit($1,$2,$3) as state",[team,cmd,JSON.stringify(payload)]);
+      return rows[0].state;
+    };
+    await crew[0].query("insert into qa_project_notes(team,learner,mission,note,sos) values ($1,$2,'step','Help',true)",[team,pilots[0]]);
+    assert.equal((await crew[1].query("select * from qa_project_notes")).rowCount,0);
+    await lead.query("update qa_project_notes set answer='Count the steps' where team=$1",[team]);
+    assert.equal((await crew[0].query("select answer from qa_project_notes")).rows[0].answer,"Count the steps");
+    const timings = [];
+    const start = performance.now();
+    await Promise.all(crew.map(async client=>{
+      for (let i=0;i<10;i++) {
+        const begin = performance.now();
+        const state = await orbit(client,"ping",{location:"step",paint:1,hull:"shuttle"});
+        timings.push(performance.now()-begin);
+        assert.equal(state.participants,500);
+        assert.equal(state.finished,500);
+        assert.equal(state.pilots.filter(p=>p.self).length,1);
+      }
+    }));
+    const elapsed = performance.now()-start;
+    timings.sort((a,b)=>a-b);
+    t.diagnostic(`500 learners, 20 concurrent sessions, ${timings.length} heartbeats: ${(1000*timings.length/elapsed).toFixed(1)}/s, p95 ${timings[Math.ceil(timings.length*.95)-1].toFixed(1)} ms`);
+    const fleet = await orbit(lead,"read");
+    assert.equal(fleet.pilots.length,20);
+    await orbit(lead,"wave",{target:fleet.pilots[0].id});
+    assert.equal((await orbit(crew[0],"read")).events[0].kind,"wave");
+    const rewards = await Promise.allSettled([lead,otherTab].map(client=>orbit(client,"expedition",{route:"step"})));
+    assert.equal(rewards.filter(r=>r.status==="fulfilled").length,1);
+    assert.match(rewards.find(r=>r.status==="rejected").reason.message,/already rewarded/);
+    const payments = await admin.query("select count(*)::int as n,sum(amount)::int as total from qa_ledger where kind='expedition'");
+    assert.deepEqual(payments.rows,[{n:500,total:100000}]);
+    const purchases = await Promise.allSettled([lead,otherTab].map(client=>client.query("select qa_wallet('buy','ion')")));
+    assert.equal(purchases.filter(r=>r.status==="fulfilled").length,1);
+    assert.match(purchases.find(r=>r.status==="rejected").reason.message,/Insufficient QC/);
+    assert.equal((await lead.query("select qa_wallet() as wallet")).rows[0].wallet.balance,0);
+  });
+}
+
+if (process.env.QA_DB_TESTS==="1") {
+  test("private profile sync survives offline restart, restores a new device and detects conflicting edits",async t=>{
+    const {PGlite} = require("@electric-sql/pglite");
+    const {IDBFactory} = require("fake-indexeddb");
+    const db = new PGlite();
+    t.after(()=>db.close());
+    await installTestSchema(sql=>db.exec(sql));
+    const owner = crypto.randomUUID(), captain = crypto.randomUUID();
+    await db.query("insert into auth.users values ($1),($2)",[owner,captain]);
+    await db.exec("set role authenticated");
+    const login = id=>db.query("select set_config('app.uid',$1,false)",[id]);
+    await login(owner);
+    let offline = false;
+    const client = {
+      from(table) {
+        assert.ok(["qa_profiles","qa_reports","qa_members"].includes(table));
+        return {
+          select(){return this;},eq(){return this;},
+          not(){return this;},order(){return this;},limit(){return this;},
+          async maybeSingle(){
+            if (offline) return {error:new Error("offline")};
+            return {data:(await db.query(`select * from ${table}`)).rows[0] ?? null};
+          }
+        };
+      },
+      async rpc(name,{owner_id,expected,content}) {
+        assert.equal(name,"qa_save_profile");
+        if (offline) return {error:new Error("offline")};
+        const result = await db.query("select qa_save_profile($1,$2,$3) as revision",[owner_id,expected,JSON.stringify(content)]);
+        return {data:result.rows[0].revision};
+      }
+    };
+    async function boot(indexedDB,legacy={},consent=false) {
+      const elements = {};
+      const tab = vm.createContext({crypto,structuredClone,indexedDB,client,owner,confirm:()=>consent,
+        localStorage:{length:Object.keys(legacy).length,key:i=>Object.keys(legacy)[i],getItem:key=>legacy[key] ?? null},
+        setTimeout:()=>0,clearTimeout:()=>{},setInterval:()=>0,window:{addEventListener(){}}});
+      const run = source=>vm.runInContext(source,tab);
+      let restored;
+      for (const file of scripts) {
+        if (file==="lab.js") continue;
+        vm.runInContext(read(file),tab,{filename:file});
+        if (file==="locale.js") {
+          run("profileAccount=owner; cloudUser={id:owner}; cloudClient=client");
+          try { restored = await run("prepareProfile()"); }
+          catch (error) {
+            if (!offline || !run("profileState.revision")) throw error;
+          }
+        }
+      }
+      tab.document = {getElementById:id=>elements[id]??={},addEventListener(){}};
+      run("loadJournal()");
+      run("startProfileSync")(restored);
+      await run("profileUpload");
+      await run("cacheWrites");
+      t.after(()=>run("profileDB.close()"));
+      return run;
+    }
+    const guest = {...course.newPacket("report",crypto.randomUUID()),name:"Guest"};
+    const legacy = {"qa-evolution:journal:1":JSON.stringify(guest),"qa-evolution:crew:1":"private roster",
+      "qa-evolution:code:example":"guest draft"};
+    const empty = await boot(new IDBFactory(),legacy);
+    assert.equal(empty("journal.name"),"");
+    assert.equal(empty('profileState.values["code:example"]'),undefined);
+    await db.exec("reset role; delete from qa_profiles; set role authenticated");
+    const disk = new IDBFactory();
+    const first = await boot(disk,legacy,true);
+    assert.notEqual(first("journal.pilot"),guest.pilot);
+    assert.equal(first("journal.name"),"Guest");
+    assert.equal(first('profileState.values["code:example"]'),"guest draft");
+    assert.equal(first("pilotStorage.getItem(crewKey)"),null);
+    first(`journal.entries.step={...newEntry(),passed:10,note:"my note"};
+      saveJournal(); complete("step");
+      pilotStorage.setItem(hullKey,"shuttle");
+      pilotStorage.setItem(profileKey("qa-evolution:code:double"),"private draft");
+      persistCrew({});`);
+    await first("syncProfile()");
+    assert.equal(first("profileState.revision"),2);
+    assert.equal((await db.query("select * from qa_reports")).rowCount,0);
+    const second = await boot(new IDBFactory());
+    assert.equal(second("journal.pilot"),first("journal.pilot"));
+    assert.equal(second("journal.entries.step.note"),"my note");
+    assert.equal(second('done("step")'),true);
+    assert.equal(second("pilotStorage.getItem(hullKey)"),"shuttle");
+    assert.equal(second('pilotStorage.getItem(profileKey("qa-evolution:code:double"))'),"private draft");
+    assert.equal(second("pilotStorage.getItem(crewKey)"),null);
+    offline = true;
+    first('journal.name="Offline pilot"; saveJournal()');
+    await first("syncProfile()");
+    assert.equal(first("profileState.pending"),true);
+    const restarted = await boot(disk);
+    assert.equal(restarted("journal.name"),"Offline pilot");
+    offline = false;
+    await restarted("syncProfile()");
+    assert.equal(restarted("profileState.revision"),3);
+    second('journal.name="Other changes"; saveJournal()');
+    await second("syncProfile()");
+    assert.equal(second("profileConflict.revision"),3);
+    assert.equal(second("profileState.pending"),true);
+    assert.equal(second('profileLog(profileConflict.snapshot).name'),"Offline pilot");
+    const shared = restarted("reportFor(journal,false)");
+    await db.query("insert into qa_reports(pilot,owner,captain,packet) values ($1,$2,$3,$4)",
+      [shared.pilot,owner,captain,JSON.stringify(shared)]);
+    await login(captain);
+    assert.equal((await db.query("select * from qa_reports")).rowCount,1);
+    assert.equal((await db.query("select * from qa_profiles")).rowCount,0);
+    assert.equal((await db.query("select * from qa_profile_history")).rowCount,0);
+    await assert.rejects(client.rpc("qa_save_profile",{owner_id:owner,expected:3,
+      content:second("profileState.values")}),/Account changed/);
+    await login(owner);
+    await db.query("delete from qa_reports where owner=$1",[owner]);
+    assert.equal((await db.query("select * from qa_profiles")).rowCount,1);
+    for (let i=0;i<6;i++) {
+      restarted('journal.name+="!"; saveJournal()');
+      await restarted("syncProfile()");
+    }
+    assert.equal(restarted("profileState.revision"),9);
+    assert.equal((await db.query("select * from qa_profile_history")).rowCount,5);
+    await db.exec("reset role; delete from qa_profiles; set role authenticated");
+    await db.query("insert into qa_reports(pilot,owner,captain,packet) values ($1,$2,$3,$4)",
+      [shared.pilot,owner,captain,JSON.stringify(shared)]);
+    const upgraded = await boot(new IDBFactory(),legacy,true);
+    assert.equal(upgraded("journal.pilot"),shared.pilot);
+    assert.equal(upgraded("journal.entries.step.note"),"my note");
+    assert.equal(upgraded('profileState.values["code:example"]'),undefined);
+
+    const save = client.rpc;
+    client.rpc = async(...args)=>{
+      const response = await save(...args);
+      upgraded('journal.name="Edited during upload"; saveJournal()');
+      return response;
+    };
+    upgraded('journal.name="In flight"; saveJournal()');
+    await upgraded("syncProfile()");
+    assert.equal(upgraded("profileState.pending"),true);
+    client.rpc = async(...args)=>{
+      await save(...args);
+      throw new Error("Response lost after commit");
+    };
+    await upgraded("syncProfile()");
+    assert.equal(upgraded("profileState.pending"),true);
+    client.rpc = save;
+    await upgraded("syncProfile()");
+    assert.equal(upgraded("profileState.pending"),false);
+    assert.equal(upgraded("profileState.revision"),3);
+    const restored = await boot(new IDBFactory());
+    assert.equal(restored("journal.name"),"Edited during upload");
+  });
+
+  test("multiplayer migrations and workflows in PostgreSQL",async t=>{
+    const {PGlite} = require("@electric-sql/pglite");
+    const db = new PGlite();
+    t.after(()=>db.close());
+    await installTestSchema(sql=>db.exec(sql));
+    const [captain,one,two,pending,team,other] = Array.from({length:6},()=>crypto.randomUUID());
+    for (const id of [captain,one,two,pending]) await db.query("insert into auth.users values ($1)",[id]);
+    const packet = course.newPacket("report",crypto.randomUUID());
+    const added = await db.query("insert into qa_reports(pilot,owner,captain,packet) values ($1,$2,$3,$4) returning sync_revision",
+      [packet.pilot,one,captain,JSON.stringify(packet)]);
+    packet.entries.step = {...course.newEntry(),code:"example"};
+    const revised = await db.query("update qa_reports set packet=$1 returning sync_revision",[JSON.stringify(packet)]);
+    assert.notEqual(added.rows[0].sync_revision,revised.rows[0].sync_revision);
+    for (const id of [team,other]) {
+      await db.query("insert into qa_teams(id,name,captain,route) values ($1,$2,$3,'step')",[id,id,captain]);
+    }
+    for (const [id,user] of [[team,one],[team,two],[team,captain],[team,pending],[other,one]]) {
+      await db.query("insert into qa_members(team,learner,pilot) values ($1,$2,$3)",
+        [id,user,user===pending ? null : crypto.randomUUID()]);
+    }
+    async function asUser(user,sql,params=[]) {
+      await db.query("select set_config('app.uid',$1,false)",[user]);
+      await db.exec("set role authenticated");
+      try {
+        return (await db.query(sql,params)).rows;
+      } finally { await db.exec("reset role"); }
+    }
+    await t.test("project feedback is private and stale answers cannot overwrite an edited question",async()=>{
+      const [note] = await asUser(one,`insert into qa_project_notes(team,learner,mission,note,sos)
+        values ($1,$2,'step','First question',true) returning sync_revision`,[team,one]);
+      assert.deepEqual(await asUser(two,"select note from qa_project_notes"),[]);
+      const answer = "update qa_project_notes set answer='Try again' where sync_revision=$1 returning sync_revision";
+      const [response] = await asUser(captain,answer,[note.sync_revision]);
+      assert.notEqual(response.sync_revision,note.sync_revision);
+      await asUser(one,"update qa_project_notes set note='Updated question'");
+      assert.deepEqual(await asUser(captain,answer,[response.sync_revision]),[]);
+      assert.deepEqual(await asUser(one,"select answer,sos from qa_project_notes"),[{answer:"",sos:true}]);
+    });
+    async function orbit(user,cmd="read",payload={},id=team) {
+      const [result] = await asUser(user,"select qa_orbit($1,$2,$3) as data",[id,cmd,JSON.stringify(payload)]);
+      return result.data;
+    }
+    const progress = (user,ids)=>asUser(user,"update qa_members set progress=$1 where learner=$2",
+      [JSON.stringify(Object.fromEntries(ids.map(id=>[id,{passed:1}]))),user]);
+    await t.test("private wallets preserve equipment and balances across declined purchases",async()=>{
+      const wallet = async (user,operation="read",sku=null)=>
+        (await asUser(user,"select qa_wallet($1,$2) as data",[operation,sku]))[0].data;
+      assert.equal((await wallet(one)).balance,100);
+      await assert.rejects(wallet(one,"buy","orbit"),/Insufficient QC/);
+      const bought = await wallet(one,"buy","ion");
+      assert.deepEqual([bought.balance,bought.equipped],[0,["ion"]]);
+      assert.deepEqual((await wallet(one,"remove","ion")).equipped,[]);
+      assert.deepEqual((await wallet(one,"equip","ion")).equipped,["ion"]);
+      const separate = await wallet(two);
+      assert.deepEqual([separate.balance,separate.equipped],[100,[]]);
+    });
+    await t.test("orbit shares the selected model only within the joined team and expires inactive ships",async()=>{
+      const ping = (user,hull)=>orbit(user,"ping",{location:"step",paint:0,hull});
+      const legacy = await ping(one);
+      assert.equal(legacy.pilots[0].hull,"rocket");
+      for (const hull of ["saucer","shuttle","freighter"]) {
+        await ping(one,hull);
+        assert.equal((await orbit(two)).pilots[0].hull,hull);
+      }
+      assert.deepEqual((await orbit(captain,"read",{},other)).pilots,[]);
+      const target = legacy.pilots[0].id;
+      assert.equal((await orbit(two,"wave",{target})).events[0].kind,"wave");
+      await db.exec("update qa_beacons set seen=now()-interval '61 seconds'");
+      assert.deepEqual((await orbit(two)).pilots,[]);
+      await assert.rejects(orbit(two,"wave",{target}),/Pilot offline/);
+    });
+    await t.test("expedition rewards require every mission and pay once across teams",async()=>{
+      await assert.rejects(orbit(pending),/Team access required/);
+      await assert.rejects(orbit(one,"expedition",{route:"step"}),/Captain only/);
+      await assert.rejects(orbit(captain,"expedition",{route:"color"}),/Refresh expedition/);
+      for (const [title,,ids] of course.routesQA) {
+        const route = ids[0];
+        await db.query("update qa_teams set route=$1",[route]);
+        await progress(one,ids);
+        for (const missing of ids) {
+          await progress(two,ids.filter(id=>id!==missing));
+          const state = await orbit(captain);
+          assert.deepEqual([state.finished,state.participants,state.canReward],[1,2,false],`${title}: ${missing}`);
+        }
+        await assert.rejects(orbit(captain,"expedition",{route}),/Expedition incomplete/);
+        await progress(two,ids);
+        assert.equal((await orbit(captain)).canReward,true);
+        await orbit(captain,"expedition",{route});
+        assert.equal((await orbit(one)).rewarded,true);
+        await assert.rejects(orbit(captain,"expedition",{route}),/already rewarded/);
+        await assert.rejects(orbit(captain,"expedition",{route},other),/already rewarded/);
+      }
+      const awards = await db.query("select account,amount from qa_ledger where kind='expedition'");
+      assert.equal(awards.rows.length,2*course.routesQA.length);
+      assert.ok(awards.rows.every(row=>[one,two].includes(row.account) && row.amount===200));
+    });
+    await t.test("a late joiner must finish the route and only receives their own payout",async()=>{
+      const ids = course.routesQA.at(-1)[2];
+      const route = ids[0];
+      const entries = Object.fromEntries(ids.map(id=>[id,{passed:1}]));
+      entries[route].passed = "1";
+      await asUser(pending,"update qa_members set pilot=$1,progress=$2 where team=$3 and learner=$4",
+        [crypto.randomUUID(),JSON.stringify(entries),team,pending]);
+      const state = await orbit(captain);
+      assert.deepEqual([state.finished,state.participants,state.canReward],[2,3,false]);
+      await assert.rejects(orbit(captain,"expedition",{route}),/Expedition incomplete/);
+      await progress(pending,ids);
+      assert.equal((await orbit(captain)).canReward,true);
+      await orbit(captain,"expedition",{route});
+      assert.equal((await orbit(pending)).rewarded,true);
+      const rewards = await db.query("select account from qa_ledger where kind='expedition' and reference=$1",[route]);
+      assert.deepEqual(rewards.rows.map(row=>row.account).sort(),[one,two,pending].sort());
+    });
+    await t.test("the raid requires a relay, enforces cooldown and pays each contributor once",async()=>{
+      let raid = await orbit(captain,"launch");
+      const strike = (pilot,answer)=>orbit(pilot,"strike",{answer,stage:raid.stage,season:raid.season,seed:raid.seed});
+      raid = await strike(one,raid.seed);
+      raid = await strike(one,raid.seed+1);
+      assert.equal(raid.handoff,true);
+      await assert.rejects(strike(one,raid.seed-3),/Another pilot/);
+      raid = await strike(two,0);
+      assert.ok(raid.cooldown>0);
+      await assert.rejects(strike(two,raid.seed-3),/cooldown/);
+      await db.exec("update qa_attempts set retry_at=now()-interval '1 second'");
+      const victory = await strike(two,raid.seed-3);
+      assert.deepEqual([victory.stage,victory.energy],[3,3]);
+      await assert.rejects(strike(two,raid.seed-3),/Refresh raid/);
+      assert.equal((await db.query("select * from qa_ledger where kind='raid' and amount=100")).rows.length,2);
+    });
+    await t.test("confirming a contract awards the mission and bonus once in the same transaction",async()=>{
+      const dispatch = "select qa_dispatch($1,$2,'step','analyst')";
+      const award = "select qa_award($1,$2,'step')";
+      await asUser(captain,dispatch,[team,one]);
+      assert.equal((await orbit(one)).contract,"step");
+      assert.equal((await orbit(two)).contract,null);
+      await progress(one,[]);
+      await assert.rejects(asUser(captain,award,[team,one]),/Mission not completed/);
+      await progress(one,["step"]);
+      await asUser(captain,award,[team,one]);
+      assert.equal((await orbit(one)).contract,null);
+      await assert.rejects(asUser(captain,award,[other,one]),/duplicate key/);
+      assert.equal((await orbit(one,"read",{},other)).energy,0);
+      const payments = await db.query("select kind,amount from qa_ledger where account=$1 and reference='step' and kind in ('mission','contract') order by kind",[one]);
+      assert.deepEqual(payments.rows,[{kind:"contract",amount:25},{kind:"mission",amount:50}]);
+    });
+    await t.test("project notes follow the current captain and are removed with membership",async()=>{
+      await db.query("insert into auth.identities values ($1,'github','91889214')",[pending]);
+      const read = "select note from qa_project_notes where team=$1";
+      assert.deepEqual(await asUser(pending,read,[team]),[]);
+      await asUser(pending,"select qa_change_captain($1,$2)",[team,two]);
+      assert.deepEqual(await asUser(captain,read,[team]),[]);
+      assert.deepEqual(await asUser(two,read,[team]),[{note:"Updated question"}]);
+      await asUser(two,"delete from qa_members where team=$1 and learner=$2",[team,one]);
+      assert.deepEqual(await asUser(two,read,[team]),[]);
+      await assert.rejects(orbit(one),/Team access required/);
+      assert.equal((await orbit(one,"read",{},other)).participants,1);
+    });
+  });
+}
+
+test("a team route counts only learners who individually finished every mission",()=>{
+  const {teamProgress,teamRoute} = vm.runInContext("({teamProgress,teamRoute})",context);
+  for (const route of course.routesQA) assert.equal(teamRoute({route:route[2][0]}),route);
+  const step = {passed:1},route = {passed:2};
+  const members = [{pilot:"a",progress:{step}},{pilot:"b",progress:{route}},{pilot:null,progress:{}}];
+  assert.match(teamProgress(members,["step","route"]),/0\/2$/);
+  members[0].progress.route = route;
+  assert.match(teamProgress(members,["step","route"]),/1\/2$/);
+});
+
 test("only the owner's GitHub provider identity grants administrative access",()=>{
   const owner = vm.runInContext("isLanguageOwner",context);
   assert.equal(owner(null),false);
@@ -85,6 +658,67 @@ test("only the owner's GitHub provider identity grants administrative access",()
   assert.equal(owner({identities:[{provider:"github",id:"123"}]}),false);
   assert.equal(owner({identities:[{provider:"email",id:"91889214"}]}),false);
   assert.equal(owner({identities:[{provider:"github",id:"91889214"}]}),true);
+});
+
+test("switching accounts keeps guest progress, drafts, ship, feedback and captain data separate",()=>{
+  const store = new Map([["qa-evolution:lab:v1","1"]]);
+  const browser = account=>{
+    const tab = vm.createContext({crypto,structuredClone,account,localStorage:{
+      getItem:key=>store.get(key) ?? null,
+      setItem:(key,value)=>store.set(key,String(value))
+    }});
+    for (const file of scripts) {
+      if (file==="lab.js") continue;
+      vm.runInContext(read(file),tab,{filename:file});
+      if (file==="cloud.js") vm.runInContext("profileAccount=account",tab);
+    }
+    vm.runInContext("loadJournal()",tab);
+    return expression=>vm.runInContext(expression,tab);
+  };
+  const guest = browser();
+  assert.equal(guest('done("step")'),true);
+  const first = browser("first");
+  assert.equal(first("cleared.size"),0);
+  first(`complete("step");
+    journal.name="Pilot A";
+    localStorage.setItem(journalKey,JSON.stringify(journal));
+    localStorage.setItem(replyKey,JSON.stringify(newPacket("reply",journal.pilot)));
+    persistCrew({[journal.pilot]:{report:journal,reply:newPacket("reply",journal.pilot)}});
+    localStorage.setItem(hullKey,"shuttle");
+    localStorage.setItem(profileKey("qa-evolution:code:double"),"draft");
+    localStorage.setItem(lastKey,"step");
+    localStorage.setItem(routeKey,"step");`);
+  const second = browser("second");
+  assert.notEqual(first("journal.pilot"),second("journal.pilot"));
+  assert.equal(second("cleared.size"),0);
+  assert.equal(second("journal.name"),"");
+  assert.equal(second("Object.keys(crew).length"),0);
+  assert.equal(second("reply"),null);
+  assert.ok(second('[lastKey,routeKey,hullKey,profileKey("qa-evolution:code:double")].every(k=>localStorage.getItem(k)===null)'));
+  const back = browser("first");
+  assert.equal(back("journal.pilot"),first("journal.pilot"));
+  assert.equal(back("reply.pilot"),first("journal.pilot"));
+  assert.equal(back("Object.keys(crew).length"),1);
+  assert.equal(back('localStorage.getItem(profileKey("qa-evolution:code:double"))'),"draft");
+  assert.equal(back("localStorage.getItem(hullKey)"),"shuttle");
+  assert.equal(browser()("journal.pilot"),guest("journal.pilot"));
+});
+
+test("a different session hides the old profile and reloads without handing it to the new account",()=>{
+  for (const [before,after] of [["a","b"],["a",undefined],[undefined,"b"]]) {
+    let reloads = 0;
+    const tab = vm.createContext({before,after,clearTimeout,location:{reload(){ reloads++; }}});
+    vm.runInContext(read("cloud.js"),tab);
+    tab.document = {body:{hidden:false}};
+    vm.runInContext("profileAccount=before; useSession(before ? {user:{id:before}} : null)",tab);
+    assert.equal(reloads,0);
+    const oldKey = vm.runInContext('profileKey("journal")',tab);
+    assert.equal(vm.runInContext("useSession(after ? {user:{id:after}} : null)",tab),false);
+    assert.equal(tab.document.body.hidden,true);
+    assert.equal(reloads,1);
+    assert.equal(vm.runInContext("cloudUser",tab),undefined);
+    assert.equal(vm.runInContext('profileKey("journal")',tab),oldKey);
+  }
 });
 
 test("language access joins shared reports by account, not by pilot or display name",()=>{
@@ -186,6 +820,26 @@ test("assigning a route retains earlier reviews and does not edit a saved packet
   assert.ok(!plan.entries.route);
 });
 
+test("resume suggests a first flight, follows a saved route across worlds and respects reassignment",()=>{
+  const suggested = vm.runInContext("suggestedRoute",context);
+  const before = [...course.cleared];
+  try {
+    course.cleared.clear();
+    assert.equal(suggested(null,null,null),course.routesQA[0]);
+    assert.equal(suggested(null,"git-start",null),undefined);
+    for (const id of ["step","route","loop"]) course.cleared.add(id);
+    assert.equal(course.nextRouteMission(suggested("step","repair",null)[2]),"color");
+    assert.equal(suggested("assigned","repair",null),undefined);
+    const plan = {entries:{formula:{assigned:true}}};
+    assert.equal(course.nextRouteMission(suggested("assigned","repair",plan)[2]),"color");
+    for (const id of course.routesQA[0][2]) course.cleared.add(id);
+    assert.equal(suggested("step","repair",null),undefined);
+  } finally {
+    course.cleared.clear();
+    for (const id of before) course.cleared.add(id);
+  }
+});
+
 test("route navigation crosses worlds and starts with missing preparation",()=>{
   const {cleared,nextRouteMission} = course;
   try {
@@ -283,6 +937,47 @@ test("send uses the saved packet's pilot and refuses local-only reports and fail
   await assert.rejects(send({from:()=>({upsert:()=>({error:new Error("offline")})})},packet),/offline/);
 });
 
+test("manual sharing waits for autosave and preserves an explicitly included solution until the next edit",async()=>{
+  const captain = crypto.randomUUID();
+  const packets = [];
+  const client = {from:()=>({upsert(row){ packets.push(row.packet); return {error:null}; }})};
+  const run = vm.runInContext(`async (client,captain)=>{
+    cloudClient=client;
+    cloudUser={id:"owner"};
+    journal={pilot:"pilot",updated:10,entries:{step:{...newEntry(),code:"solution"}}};
+    const key=syncKey();
+    try {
+      localStorage.setItem(key,JSON.stringify({captain,sent:9}));
+      let finish;
+      uploading=new Promise(resolve=>{finish=resolve;});
+      const pending=shareReport(captain,true);
+      let duplicate;
+      try { await shareReport(captain,false); }
+      catch (error) { duplicate=error.message; }
+      journal.entries.step.code="later draft";
+      finish(10);
+      uploading=undefined;
+      await pending;
+      await uploadProgress();
+      const sent=subscription().sent;
+      localStorage.removeItem(key);
+      await shareReport(captain,false);
+      return [duplicate,sent,subscription()];
+    } finally {
+      localStorage.removeItem(key);
+      cloudUser=cloudClient=journal=uploading=undefined;
+    }
+  }`,context);
+  const [duplicate,sent,link] = await run(client,captain);
+  assert.match(duplicate,/Wait for/);
+  assert.equal(sent,10);
+  assert.equal(link,null);
+  assert.equal(packets.length,2);
+  assert.equal(packets[0].updated,10);
+  assert.equal(packets[0].entries.step.code,"solution");
+  assert.equal(packets[1].entries.step.code,undefined);
+});
+
 test("auto-save updates only the existing consented report and never includes solutions",async()=>{
   const calls = [];
   const request = {
@@ -295,13 +990,34 @@ test("auto-save updates only the existing consented report and never includes so
     cloudUser={id:"owner",user_metadata:{user_name:"qa-pilot"}};
     cloudClient=client;
     journal={pilot:"pilot",updated:10,entries:{step:{...newEntry(),code:"private"}}};
-    try { await sendProgress("mentor",false,true); }
+    try { await sendProgress("mentor"); }
     finally { cloudUser=cloudClient=journal=undefined; }
   }`,context);
   await assert.rejects(send({from:()=>request}),/Access withdrawn/);
   assert.equal(calls[0].packet.github,"qa-pilot");
   assert.equal(calls[0].packet.entries.step.code,undefined);
   assert.deepEqual(calls.slice(1),[["owner","owner"],["pilot","pilot"],["captain","mentor"]]);
+});
+
+test("a saved flight log recovers stars after an interrupted write without promoting unfinished missions",()=>{
+  const log = {...course.newPacket("report",crypto.randomUUID()),name:"Pilot"};
+  log.entries.step = {...course.newEntry(),passed:10};
+  log.entries.route = {...course.newEntry(),runs:1};
+  const {journalKey,loadJournal} = vm.runInContext("({journalKey,loadJournal})",context);
+  const previous = [...course.cleared];
+  try {
+    storage.set(journalKey,JSON.stringify(log));
+    course.cleared.clear();
+    loadJournal();
+    assert.deepEqual([...course.cleared],["step"]);
+    assert.equal(course.prerequisite("route"),null);
+    assert.equal(course.prerequisite("loop"),"route");
+  } finally {
+    storage.delete(journalKey);
+    course.cleared.clear();
+    previous.forEach(id=>course.cleared.add(id));
+    vm.runInContext("journal=undefined",context);
+  }
 });
 
 test("reports leave successful code private unless explicitly included",()=>{
@@ -315,7 +1031,7 @@ test("reports leave successful code private unless explicitly included",()=>{
   assert.equal(course.reportFor(log,true).entries.step.code,"up();");
 });
 
-test("imports reject invalid statistics, skipped prerequisites and stale versions",()=>{
+test("reports reject invalid statistics, skipped prerequisites and stale versions",()=>{
   const report = course.newPacket("report","00000000-0000-4000-a000-000000000002");
   report.name = "Марс";
   report.entries.double = {...course.newEntry(),passed:10};

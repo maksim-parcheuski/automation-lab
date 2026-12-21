@@ -1,8 +1,8 @@
 "use strict";
 
-const journalKey = "qa-evolution:journal:1";
-const crewKey = "qa-evolution:crew:1";
-const replyKey = "qa-evolution:reply:1";
+const journalKey = profileKey("qa-evolution:journal:1");
+const crewKey = profileKey("qa-evolution:crew:1");
+const replyKey = profileKey("qa-evolution:reply:1");
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validCount = n => Number.isSafeInteger(n) && n>=0 && n<=100000000;
 const validTime = n => Number.isSafeInteger(n) && n>=0 && n<=8640000000000000;
@@ -62,7 +62,7 @@ function requireNewer(packet,previous) {
 }
 
 function readPacket(key,type) {
-  const raw = localStorage.getItem(key);
+  const raw = pilotStorage.getItem(key);
   return raw===null ? null : checkPacket(JSON.parse(raw),type);
 }
 
@@ -74,10 +74,14 @@ function loadJournal() {
     // 1 marks a completion from before the journal, with no known date.
     if (!entry.passed) entry.passed = 1;
   }
-  localStorage.setItem(journalKey,JSON.stringify(journal));
+  pilotStorage.setItem(journalKey,JSON.stringify(journal));
+  // A tab can close between saving the flight log and saving the star list.
+  for (const [id,item] of Object.entries(journal.entries)) {
+    if (item.passed) cleared.add(id);
+  }
   reply = readPacket(replyKey,"reply");
   if (reply && reply.pilot!==journal.pilot) reply = null;
-  const saved = JSON.parse(localStorage.getItem(crewKey) ?? "{}");
+  const saved = JSON.parse(pilotStorage.getItem(crewKey) ?? "{}");
   if (!isRecord(saved)) throw new Error(tr("I couldn't read the crew list."));
   for (const [id,member] of Object.entries(saved)) {
     if (checkPacket(member.report,"report").pilot!==id || checkPacket(member.reply,"reply").pilot!==id)
@@ -89,7 +93,7 @@ function loadJournal() {
 function saveJournal() {
   journal.updated = Math.max(Date.now(),journal.updated+1);
   scheduleUpload();
-  try { localStorage.setItem(journalKey,JSON.stringify(journal)); }
+  try { pilotStorage.setItem(journalKey,JSON.stringify(journal)); }
   catch (error) { storageError(error); $("notice").textContent = error.message; return false; }
   return true;
 }
@@ -115,6 +119,7 @@ function recordWin() {
       else $("storage").textContent = tr("The solution is longer 20 000 symbols not included in the report.");
     }
   });
+  if (cloudUser && journal) queueTeamProgress();
 }
 
 function renderSOS(error="") {
@@ -123,13 +128,14 @@ function renderSOS(error="") {
   const ask = $("askCaptain");
   ask.classList.toggle("active",active);
   ask.textContent = active ? tr("SOS · Request active") : tr("SOS · Ask for help");
+  if (activeRoute?.project) ask.textContent = `SOS · ${activeRoute.title}`;
   let link;
   try { link = subscription(); }
   catch (e) { error = e.message; }
   $("sos").textContent = active ? tr("Close SOS") : link ? tr("Send SOS") : tr("Add SOS to report");
   $("sosHelp").textContent = link
-    ? tr("Describe the problem above. Autosave shares your notes and SOS with the captain without your code.")
-    : tr("Describe the problem above. Autosave is off. Add SOS, then share the report from your flight log.");
+    ? tr("Describe the problem above. Automatic reporting shares your notes and SOS with the captain without your code.")
+    : tr("Describe the problem above. Automatic reports are off. Add SOS, then share the report from your flight log.");
   $("shareSOS").hidden = !!link && !error;
   $("sosStatus").textContent = error || (!active ? "" : !link ? tr("SOS is in your local report. Share it with the captain.")
     : link.sent>=journal.updated ? tr("SOS sent to the captain’s dashboard.") : tr("SOS pending. Waiting for cloud confirmation."));
@@ -145,10 +151,16 @@ function startLog(game) {
   $("reflection").value = entry?.note ?? "";
   const log = $("logNote");
   $("askCaptain").onclick = () => {
+    if (activeRoute?.project) {
+      openProjectChannel(activeRoute);
+      return;
+    }
     log.open = true;
     $("reflection").focus({preventScroll:true});
     log.scrollIntoView({block:"center"});
   };
+  $("askCaptain").setAttribute("aria-controls",activeRoute?.project ? "projectChannel" : "logNote");
+  log.querySelector("summary").textContent = activeRoute?.project ? tr("Personal flight log · Not the project channel") : tr("Flight log · Ask for help (SOS)");
   log.ontoggle = () => {
     $("askCaptain").setAttribute("aria-expanded",log.open);
     if (log.open) renderSOS();
@@ -157,9 +169,8 @@ function startLog(game) {
     $("play").hidden = true;
     cancelRun();
     openBridge(false);
-    $("fileExchange").open = true;
-    announce(location.protocol==="file:" ? tr("Download the JSON report and send it to your captain.")
-      : tr("Sign in and send the report using your captain’s ID, or download and share the JSON file."));
+    announce(location.protocol==="file:" ? tr("Local mode. Progress stays on this device.")
+      : tr("Sign in and send the report using your captain’s ID."));
   };
   $("sos").onclick = () => {
     const saved = recordActivity(item=>item.sos=!item.sos);

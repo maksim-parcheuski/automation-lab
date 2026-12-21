@@ -125,7 +125,7 @@ const lessons = [
     win:tr("Number 7 line \"7\" They look similar, but a strict comparison distinguishes them.")
   },
   {
-    id:"threshold", name:tr("Thread"), mode:"threshold", title:tr("Light on signal"),
+    id:"threshold", name:tr("Threshold"), mode:"threshold", title:tr("Light on signal"),
     intro:tr("The signal under each lamp is different. Light all the lights with the signal from 5 inclusively."),
     hint:tr("Comparison > and >= middle-lamp. Signal's flat 5 It should also be included."),
     win:tr("Border checks are different > from >=. One signal 4 and 6 would not be enough.")
@@ -137,16 +137,16 @@ const lessons = [
     win:tr("One formula works with different data. In the “Black Box” you have to check someone else’s double.")
   },
   {
-    id:"probe", name:tr("bug"), world:tr("Black box"), title:tr("Break the double"),
-    intro:tr("The machine must multiply any number by 2. Find an example where she's wrong."),
+    id:"probe", name:tr("Bug"), world:tr("Black box"), title:tr("Break the doubler"),
+    intro:tr("The machine should double any number. Find an input that proves it sometimes fails."),
     hint:tr("What happens if you give a number less than zero?"),
     win:tr("You found a counterexample. For a negative number, the machine has lost the sign."),
     mode:"probe"
   },
   {
-    id:"test", name:tr("Test"), world:tr("Black box"), title:tr("Catch the bug with the code"),
+    id:"test", name:tr("Test"), world:tr("Black box"), title:tr("Turn the bug into a test"),
     intro:tr("Choose an input and its expected output. Your test must pass on the working machine and fail on the broken one."),
-    hint:tr("Take a negative number. The expected answer is entry × 2, Even if the machine says otherwise."),
+    hint:tr("Try a negative number. Double it yourself before checking the machine."),
     win:tr("It's a regression test. If the error comes back, the check will notice it again."),
     mode:"test"
   },

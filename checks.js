@@ -17,7 +17,7 @@ function checkDue(id,item,review) {
   const c = item?.check;
   if (review?.request && !(c?.passed && c.request===review.request)) return true;
   if (item?.passed || c?.passed) return false;
-  return !!c?.mistakes || id==="loop" || id==="radar-edge" || worldAt(id).ids.at(-1)===id;
+  return id==="loop" || id==="radar-edge" || worldAt(id).ids.at(-1)===id;
 }
 
 function needsCheck(id) {
@@ -45,6 +45,7 @@ function showCheckNotice() {
   el.hidden = !needsCheck(current) && !c;
   el.replaceChildren();
   if (needsCheck(current)) el.append(node("b",tr("Knowledge check required · 3/3 before completion")));
+  else if (c?.mistakes && !done(current)) el.append(node("b",tr("Try again here. No extra quiz.")),node("div",byId.get(current).hint));
   if (c) el.append(node("div",checkSummary(c)));
 }
 
@@ -63,18 +64,27 @@ function checkQuestions(id,a,b) {
   const boundary = tr("Which integer makes the two results differ?");
   const snapshot = tr("What value of x is in the commit?");
   const count = tr("How many buttons match?");
+  if (id==="radar-edge") return [
+    [tr("What is the lowest charge that activates the shield?"),`charge >= ${a}`,a,tr("The threshold itself counts because the rule includes equality.")],
+    [tr("What is the highest whole charge that leaves the shield off?"),`charge >= ${a+b}`,a+b-1,tr("Go one step below the activation threshold.")],
+    [boundary,`x > ${b}\nx >= ${b}`,b,tr("Only at the threshold does one rule say yes and the other no.")]
+  ];
   switch (worldAt(id).ids[0]) {
     case "step": return [
-      [moves,`${a} → → ← →`,a+2],
-      [moves,`${a}  (${b} × →)  ←`,a+b-1],
-      [tr("How many moves are needed?"),`${b} → … → ${a+b}`,a]
+      [moves,`${a} → → ← →`,a+2,`${a} + 1 + 1 − 1 + 1 = ${a+2}`],
+      [moves,`${a}  (${b} × →)  ←`,a+b-1,`${a} + ${b} − 1 = ${a+b-1}`],
+      [tr("How many moves are needed?"),`${b} → … → ${a+b}`,a,`${a+b} − ${b} = ${a}`]
     ];
     case "color": return [
       js(`let x = ${a};\nx += ${b};\nreturn x;`,a+b),
       js(`return ${a} + ${b} * 2;`,a+2*b),
       js(`return ${b} > ${a} ? ${a} : ${b};`,b)
     ];
-    case "probe":
+    case "probe": return [
+      [tr("What should the working machine return?"),`double(${a})`,a*2,`${a} × 2 = ${a*2}`],
+      [tr("Which expected value catches the lost minus sign?"),`expect(double(-${b})).toBe(?)`,-2*b,`-${b} × 2 = -${b*2}`],
+      [tr("Which input exposes the bug if the broken machine always returns a positive result or zero?"),`${a+b}, 0, -${a}`,-a,tr("Only a negative input should produce a negative result.")]
+    ];
     case "radar-edge": return [
       [boundary,`x > ${a}\nx >= ${a}`,a],
       [boundary,`x < ${a+b}\nx <= ${a+b}`,a+b],
@@ -163,8 +173,9 @@ function openCheck(id,onPass) {
     const inputs = questions.map(([prompt,code],i)=>{
       const label = node("label",`${i+1}. ${prompt}`);
       const input = node("input");
-      input.inputMode = "numeric";
-      input.pattern = "[0-9]+";
+      const signed = worldAt(id).ids[0]==="probe";
+      input.inputMode = signed ? "text" : "numeric";
+      input.pattern = signed ? "-?[0-9]+" : "[0-9]+";
       input.required = true;
       input.autocomplete = "off";
       label.append(node("pre",code),input);
@@ -209,7 +220,10 @@ function openCheck(id,onPass) {
       }
       for (const [i,input] of inputs.entries()) {
         input.disabled = true;
-        input.after(node("b",Number(input.value)===questions[i][2] ? "✓" : `✗ ${tr("Expected")}: ${questions[i][2]}`));
+        const [,,expected,explanation] = questions[i];
+        const correct = Number(input.value)===expected;
+        input.after(node("b",correct ? "✓" : `✗ ${tr("Expected")}: ${expected}`));
+        if (!correct && explanation) input.parentElement.append(node("small",explanation));
       }
       const retry = action(`${score}/3 · ${tr("Retry with new questions")}`,()=>{
         a = 10+(a-10+1+Math.floor(Math.random()*39))%40;

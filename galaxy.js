@@ -9,8 +9,13 @@ const planetStyles = [
 ];
 const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let flight, selectedMission, dock, pinned;
-const modeKey = "qa-evolution:map";
-const paintKey = "qa-evolution:paint";
+const modeKey = profileKey("qa-evolution:map");
+const paintKey = profileKey("qa-evolution:paint");
+const hullKey = profileKey("qa-evolution:hull");
+const hulls = [
+  ["rocket",tr("Rocket")],["saucer",tr("Flying saucer")],
+  ["shuttle",tr("Shuttle")],["freighter",tr("Freighter")]
+];
 const paints = [
   [tr("Comet"),0,"#ff856a","#9995ff"],[tr("Mint"),0,"#6be9ab","#259d9b"],
   [tr("pulsar"),3,"#ef93ff","#b260fc"],[tr("Sunshine"),10,"#ffda77","#ff9135"],
@@ -19,37 +24,65 @@ const paints = [
 
 function renderHangar() {
   const rack = $("paints");
+  const models = $("hulls");
   rack.replaceChildren();
-  let saved;
-  try { saved = localStorage.getItem(paintKey); }
+  models.replaceChildren();
+  let saved, savedHull;
+  try {
+    saved = pilotStorage.getItem(paintKey);
+    savedHull = pilotStorage.getItem(hullKey);
+  }
   catch (error) { storageError(error); }
-  function equip(index) {
-    const [name,,nose,fins] = paints[index];
-    $("ship").style.setProperty("--nose",nose);
-    $("ship").style.setProperty("--fins",fins);
-    [...rack.children].forEach((button,i)=>button.setAttribute("aria-pressed",index===i));
-    $("hangar").querySelector("summary").textContent = `${tr("Hangar")} · ${tr("Rocket")} «${name}»`;
+  let hull = hulls.find(([id])=>id===savedHull) ?? hulls[0];
+  let paint = Math.max(0,paints.findIndex(([name,cost],i)=>(saved===name || saved===String(i)) && cleared.size>=cost));
+  function equip() {
+    const [name,,nose,fins] = paints[paint];
+    for (const element of [$("ship"),$("shipPreview"),models]) {
+      element.style.setProperty("--nose",nose);
+      element.style.setProperty("--fins",fins);
+    }
+    $("ship").dataset.paint = paint;
+    $("ship").dataset.hull = hull[0];
+    const art = shipArt(hull[0]);
+    $("ship").innerHTML = $("shipPreview").innerHTML = art;
+    [...models.children].forEach((button,i)=>button.setAttribute("aria-pressed",hull===hulls[i]));
+    [...rack.children].forEach((button,i)=>button.setAttribute("aria-pressed",paint===i));
+    $("hangar").querySelector("summary").textContent = `${tr("Hangar")} · ${hull[1]} «${name}»`;
+  }
+  function save(key,value) {
+    equip();
+    tone(586);
+    try { pilotStorage.setItem(key,value); }
+    catch (error) { storageError(error); }
+    if (orbitSession) orbitRequest("ping");
+  }
+  for (const model of hulls) {
+    const button = action("",()=>{
+      hull = model;
+      save(hullKey,model[0]);
+    });
+    button.innerHTML = shipArt(model[0]);
+    button.append(node("span",model[1]));
+    models.append(button);
   }
   paints.forEach(([name,cost,nose,fins],i)=>{
     const button = document.createElement("button");
     button.disabled = cleared.size<cost;
     button.style.setProperty("--nose",nose);
     button.style.setProperty("--fins",fins);
-    button.innerHTML = `${$("ship").innerHTML}<span>${name}${button.disabled ? ` · ★ ${cost}` : ""}</span>`;
+    button.append(node("i"),node("span",`${name}${button.disabled ? ` · ★ ${cost}` : ""}`));
     button.onclick = () => {
-      equip(i);
-      tone(586);
-      try { localStorage.setItem(paintKey,name); }
-      catch (error) { storageError(error); }
+      paint = i;
+      save(paintKey,i);
     };
     rack.append(button);
   });
-  equip(Math.max(0,paints.findIndex(([name,cost])=>saved===name && cleared.size>=cost)));
+  equip();
 }
 
 function changeView(mode) {
   stopFlight();
-  try { localStorage.setItem(modeKey,mode); }
+  try { pilotStorage.setItem(modeKey,mode); }
   catch (error) { storageError(error); }
   setMapMode(mode);
   targetMission(selectedMission);
@@ -80,15 +113,47 @@ function sendSignal() {
 }
 
 const routesQA = [
-  [tr("First flight"),tr("Master the commands, find the error and collect the first check."),["step","route","loop","color","probe","test","radar-edge"]],
-  [tr("Review AI code"),tr("Catch the errors on the radar and write three checks on the JavaScript."),worlds.find(w=>w.track==="radar").ids],
-  [tr("Write in JavaScript"),tr("From Variables to Own Functions and Automatic Verifications."),["color","charge","rows","quotes","power","pair","threshold","formula","double","switchLight","powerUp","echo"]],
+  [tr("First flight"),tr("Guide a robot, find a bug and build your first test."),["step","route","loop","color","probe","test","radar-edge"]],
+  [tr("Review AI code"),tr("Find inputs that expose bugs in code that looks correct."),worlds.find(w=>w.track==="radar").ids],
+  [tr("Write in JavaScript"),tr("Start with variables, then write functions and test them."),["color","charge","rows","quotes","power","pair","threshold","formula","double","switchLight","powerUp","echo"]],
   ...worlds.filter(w=>["git","browser"].includes(w.track)).map(w=>[w.title,w.description,w.ids])
 ];
 
 let activeRoute;
-function launchRoute(title,ids,id) {
-  activeRoute = {title,ids,replay:ids.every(done)};
+const routeKey = profileKey("qa-evolution:route");
+
+function suggestedRoute(saved,last,plan) {
+  const assigned = assignedMissions(plan);
+  if (saved==="assigned" && nextRouteMission(assigned)) return [tr("Captain’s assignments"),"",assigned];
+  const route = routesQA.find(([, ,ids])=>ids[0]===saved);
+  if (route && nextRouteMission(route[2])) return route;
+  if (!last && !cleared.size) {
+    return assigned.length ? [tr("Captain’s assignments"),"",assigned] : routesQA[0];
+  }
+}
+
+function renderResume() {
+  const button = $("resume");
+  const last = resumeLesson();
+  let saved;
+  try { saved = pilotStorage.getItem(routeKey); }
+  catch (error) { storageError(error); }
+  const route = suggestedRoute(saved,last,reply);
+  button.hidden = !route && !last;
+  if (route) {
+    const [title,,ids] = route;
+    const next = nextRouteMission(ids);
+    const count = ids.filter(done).length;
+    button.textContent = `${count || last ? tr("Continue") : tr("Start")} · ${title} (${count}/${ids.length}) · ${byId.get(next).name} →`;
+    button.onclick = ()=>launchRoute(title,ids,next);
+  } else if (last) {
+    button.textContent = `${tr("Continue")} · ${worldAt(last).title} / ${byId.get(last).name} →`;
+    button.onclick = ()=>flyTo(last);
+  }
+}
+
+function launchRoute(title,ids,id,project) {
+  activeRoute = {title,ids,replay:ids.every(done),project};
   openGame(id);
 }
 function nextRouteMission(ids) {
@@ -144,28 +209,68 @@ function planetButton(i,title,progress,caption) {
   return planet;
 }
 
+function shipArt(hull) {
+  let body;
+  switch (hull) {
+    case "saucer":
+      body = `<path d="M40 25V10" stroke="#bcb8fc" stroke-width="3"/>
+        <circle cx="40" cy="8" r="5" fill="var(--nose)"/>
+        <circle cx="40" cy="42" r="23" fill="#99eafa" stroke="#f8f5ff" stroke-width="3"/>
+        <ellipse cx="40" cy="62" rx="35" ry="15" fill="var(--fins)"/>
+        <ellipse cx="40" cy="57" rx="39" ry="12" fill="#f8f5ff"/>
+        <path d="M4 58Q40 77 76 58" stroke="var(--nose)" stroke-width="6" fill="none"/>
+        <path d="M13 61L27 65H53L67 61" stroke="#fff6a9" stroke-linecap="round" stroke-width="4" stroke-dasharray="1 10" fill="none"/>`;
+      break;
+    case "shuttle":
+      body = `<path d="M40 10L77 68V81L40 65L3 81V68Z" fill="#f8f5ff" stroke="#bcb8fc" stroke-width="2"/>
+        <path d="M6 69L33 37L26 64L6 74ZM74 69L47 37L54 64L74 74Z" fill="var(--fins)"/>
+        <path d="M40 1Q19 20 25 71H55Q61 20 40 1" fill="#f8f5ff"/>
+        <path d="M40 1Q32 9 30 18H50Q48 9 40 1M33 60H47L40 80Z" fill="var(--nose)"/>`;
+      break;
+    case "freighter":
+      body = `<rect x="18" y="14" width="44" height="60" rx="10" fill="#f8f5ff"/>
+        <rect x="25" y="8" width="30" height="11" rx="5" fill="var(--nose)"/>
+        <path d="M7 70L12 92L18 70M62 70L68 92L73 70" fill="#ffad56"/>
+        <rect x="3" y="26" width="18" height="50" rx="8" fill="var(--fins)" stroke="#e2dbff" stroke-width="2"/>
+        <rect x="59" y="26" width="18" height="50" rx="8" fill="var(--fins)" stroke="#e2dbff" stroke-width="2"/>
+        <path d="M4 41H20M60 41H76M4 62H20M60 62H76" stroke="#f8f5ff" stroke-width="5"/>
+        <path d="M25 65H55" stroke="var(--nose)" stroke-width="5" stroke-dasharray="7 4"/>`;
+      break;
+    default:
+      body = `<path fill="var(--fins)" stroke="#d4ceff" stroke-width="2" d="M23 46Q5 51 6 80L26 68M57 46Q75 51 74 80L54 68"/>
+        <path fill="#f8f5ff" d="M40 1Q7 27 24 72H56Q73 27 40 1"/>
+        <path fill="var(--nose)" d="M40 1Q31 8 26 19Q40 16 54 19Q49 8 40 1"/>`;
+  }
+  return `<svg viewBox="0 0 80 104" aria-hidden="true">
+      <path class="module nova" fill="#ffd979" stroke="#fff6c9" d="M66 4L69 13L78 16L69 19L66 28L63 19L54 16L63 13Z"/>
+      <ellipse class="module aegis" cx="40" cy="51" rx="39" ry="51" fill="#65eaff22" stroke="#78eaff" stroke-width="2"/>
+      <path class="module delta" d="M40 15L1 82L40 66L79 82Z" fill="var(--fins)" stroke="#e2dbff" stroke-width="2"/>
+      <path class="exhaust" fill="#ffad56" d="M27 71Q23 84 40 104Q57 84 53 71Z"/>
+      <path fill="#fff6a9" d="M33 76L40 94L47 76Z"/>
+      ${body}
+      <rect x="22" y="69" width="36" height="9" rx="4" fill="#8885d7"/>
+      <circle cx="40" cy="42" r="18" fill="#112144" stroke="#bcb8fc" stroke-width="3"/>
+      ${bot.replace('class="bot"','x="24" y="26" width="32" height="32"')}
+      <g class="module orbit" fill="#ffda77" stroke="#141832" stroke-width="2">
+        <path d="M5 18H27M16 7V29" stroke="#ffda77" stroke-width="5"/>
+        <circle cx="16" cy="18" r="9"/><circle cx="16" cy="18" r="4" fill="#65eaff"/>
+      </g>
+    </svg>`;
+}
+
 function chartGalaxy() {
   const planets = $("planets");
   planets.replaceChildren();
   let mode = "space";
   let last = current;
   try {
-    const saved = localStorage.getItem(modeKey);
+    const saved = pilotStorage.getItem(modeKey);
     if (saved==="list" || saved==="route") mode = saved;
-    last ??= localStorage.getItem(lastKey);
+    last ??= pilotStorage.getItem(lastKey);
   } catch (error) { storageError(error); }
   dock = worldAt(last) ?? worlds[0];
   if (!$("ship").hasChildNodes()) {
-    $("ship").innerHTML = `<svg viewBox="0 0 80 104">
-      <path class="exhaust" fill="#ffad56" d="M27 71Q23 84 40 104Q57 84 53 71Z"/>
-      <path fill="#fff6a9" d="M33 76L40 94L47 76Z"/>
-      <path fill="var(--fins)" stroke="#d4ceff" stroke-width="2" d="M23 46Q5 51 6 80L26 68M57 46Q75 51 74 80L54 68"/>
-      <path fill="#f8f5ff" d="M40 1Q7 27 24 72H56Q73 27 40 1"/>
-      <path fill="var(--nose)" d="M40 1Q31 8 26 19Q40 16 54 19Q49 8 40 1"/>
-      <rect x="22" y="69" width="36" height="9" rx="4" fill="#8885d7"/>
-      <circle cx="40" cy="42" r="18" fill="#112144" stroke="#bcb8fc" stroke-width="3"/>
-      ${bot.replace('class="bot"','x="24" y="26" width="32" height="32"')}
-    </svg>`;
+    initHangar();
     new ResizeObserver(drawSpace).observe(planets);
   }
   renderHangar();

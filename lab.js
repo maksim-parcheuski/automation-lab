@@ -47,12 +47,6 @@ function showMap() {
   $("play").hidden = true;
   $("map").hidden = false;
   updateScore();
-  const resume = resumeLesson();
-  $("resume").hidden = !resume;
-  if (resume) {
-    $("resume").textContent = `${tr("Continue")} · ${worldAt(resume).title} / ${byId.get(resume).name} →`;
-    $("resume").onclick = () => flyTo(resume);
-  }
   const art = {robot:bot, sandbox:'<span class="paint"></span>', machine:'<span class="mystery">?</span>',
     studio:'<span class="studio">{ }</span>', station:'<span class="antenna">◉</span>'};
   $("worlds").replaceChildren();
@@ -76,6 +70,8 @@ function showMap() {
     $("worlds").append(card);
   });
   chartGalaxy();
+  drawOrbitShips();
+  reportOrbitLocation();
   $("skills").replaceChildren();
   for (const [title,indices] of skills) {
     const row = document.createElement("details");
@@ -140,6 +136,7 @@ function win() {
   if (!done(current)) starBurst();
   const reward = !done(current) && badges.find(([i]) => i === current);
   complete(current);
+  showCheckNotice();
   navigation();
   lock(true);
   $("feedback").className = "success";
@@ -167,7 +164,13 @@ function openGame(index) {
   stopFlight();
   $("bridge").hidden = true;
   cancelRun();
-  try { localStorage.setItem(lastKey,index); }
+  try {
+    pilotStorage.setItem(lastKey,index);
+    if (activeRoute && !activeRoute.project) {
+      const route = routesQA.find(([, ,ids])=>ids===activeRoute.ids);
+      pilotStorage.setItem(routeKey,route ? route[2][0] : "assigned");
+    } else pilotStorage.removeItem(routeKey);
+  }
   catch (error) { storageError(error); }
   const fromMap = $("play").hidden;
   $("course").hidden = true;
@@ -200,6 +203,7 @@ function openGame(index) {
   engines[world.engine](game);
   startLog(game);
   showCheckNotice();
+  reportOrbitLocation();
 }
 
 $("back").onclick = showMap;
@@ -217,4 +221,5 @@ for (const track of ["git","browser"]) {
 }
 for (const filter of ["search","depth","status","format"]) $(filter).oninput = renderCourse;
 initCrew();
+initOperations();
 showMap();

@@ -9,21 +9,25 @@
 .sendGroup{display:grid;gap:8px}
 .sendGroup:has(#sendReview[hidden]){display:none}
 #bridge #cloud details{margin:0;padding:10px 14px}
-#cloud summary,#fileExchange summary{margin:0}
+#cloud summary{margin:0}
 #cloud .crewLinks{margin:0}
 #cloudStatus:empty{display:none}
 #bridge .requestLabel{color:var(--gold);margin-bottom:0}
 #missionReview{display:grid;gap:8px;border-left:3px solid var(--mint);border-radius:8px;background:#232c40;padding:14px;margin:12px 0;overflow-wrap:anywhere}
 #missionReview p,#inbox p{margin:0;white-space:pre-wrap}
 #missionReview small{color:var(--mint)}
-#fileExchange .crewLinks{margin:0}
+#profileStatus:empty{display:none}
+#profileStatus,#storage{overflow-wrap:anywhere}
+#profileConflict{padding:14px;border:1px solid var(--gold);border-radius:12px;margin-bottom:14px}
+#profileConflict button{max-width:100%;margin:4px 0}
 #cloud,#syncState{overflow-wrap:anywhere}
 #syncState{color:var(--mint)}
+#teamSyncState{color:var(--gold);overflow-wrap:anywhere}
+#teamSyncState:empty{display:none}
 .crewAvatar{width:38px;height:38px;border-radius:50%;margin-right:12px;vertical-align:middle}
-#roster .crewAvatar{float:left;margin-top:4px}
 #crewNews{padding:10px 16px;border:1px solid #957949;border-radius:14px;background:#302738;max-height:190px;overflow:auto}
 #bridge #crewNews p{color:var(--gold);margin:5px 0}
-#bridge #cloud input{width:100%}
+#bridge #cloud input,#bridge #accessDeck input{width:100%}
 .accessBody,.accessList,.accessRow>div:first-child{display:grid;gap:8px;min-width:0}
 .accessBody{margin-top:12px;gap:12px}
 .accessRow,.accessTools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
@@ -56,24 +60,87 @@
 #fleetDetail{display:grid;gap:8px;scroll-margin:20px}
 #fleetDetail button{text-align:left;line-height:1.5}
 @media(max-width:680px){#fleetPlanets{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.crewRadar{display:flex;align-items:center;gap:18px}
-.crewRadar b{font-size:21px}
-.crewRadar p{margin:4px 0}
-#radar{flex:none;width:82px;aspect-ratio:1;border-radius:50%;border:1px solid #7befd678;
+#bridge.commandDeck{max-width:1040px}
+.commandDeck .bridgeWindow{position:relative;isolation:isolate;overflow:hidden;margin:16px 0 10px;padding:24px 28px;
+  border:1px solid #526383;border-radius:26px 26px 10px 10px;box-shadow:inset 0 0 0 6px #12182d,inset 0 0 0 7px #323f5a;
+  background:linear-gradient(100deg,#0a1125 10%,#10172bc9 48%,transparent 88%),
+    radial-gradient(1px 1px at 30% 60%,white,transparent) 0 0/43px 57px,
+    radial-gradient(1.5px 1.5px at 70% 20%,#cbdaff,transparent) 0 0/83px 71px,
+    radial-gradient(ellipse at 80% 100%,#56438b,transparent 65%),#080e23}
+.commandDeck .bridgeWindow::before{content:"";position:absolute;z-index:-1;right:-12%;top:52%;width:68%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle at 42% 5%,#98f8ff55,transparent 26%),repeating-linear-gradient(156deg,#9b9aff12 0 3%,transparent 4% 8%),#253d75;
+  box-shadow:inset 0 4px 10px #b8ffff,inset 0 24px 45px #4b95ef,inset 0 80px 90px #111631,0 -3px 22px #79e2ff99}
+#instruments{color:var(--mint);font:600 12px/1.5 monospace;letter-spacing:1.6px;text-transform:uppercase;margin-bottom:8px}
+#crewTelemetry{display:flex;gap:clamp(12px,4vw,48px);margin-top:24px}
+#crewTelemetry>div{display:grid;gap:4px;font-size:13px;color:#d6e4ff;line-height:1.3;text-shadow:0 1px 4px #101423}
+#crewTelemetry b{font:600 26px/1 monospace;color:var(--mint)}
+#crewTelemetry #victories{color:var(--gold)}
+#crewTelemetry #unanswered,.commandDeck .alert{color:#ffad99}
+#stations,.crewToolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.crewToolbar{justify-content:space-between}
+#stations{margin:14px 0}
+#stations button{flex:1;min-height:48px;background:#171d35;border-radius:9px;border-color:#394463;color:#bfcbe5}
+#stations button[aria-pressed=true]{background:#18323c;border-color:#63d9bb;color:var(--mint);box-shadow:inset 0 -3px #63d9bb}
+#signalCount{display:inline-block;padding:2px 8px;background:#090f21;border-radius:12px;font:600 14px monospace}
+#bridge.commandDeck .console,#bridge.commandDeck details{background:#141a30;border-color:#33405c}
+#bridge.commandDeck #cloud{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;background:#11182b;border-radius:10px}
+.commandDeck #cloud .crewLinks{margin-left:auto}
+.commandDeck #cloud details[open]{flex-basis:100%}
+.commandDeck #cloudStatus{font-size:12px}
+.commandDeck #accessDeck summary{margin:0;font-weight:600}
+.commandDeck #accessDeck>details>summary{font-size:19px}
+#fleet{display:grid;gap:12px;min-width:0}
+#roster{grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
+#roster>small{grid-column:1/-1}
+#roster button{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;background:#1c2641;border-color:#384969;line-height:1.4}
+#roster button[aria-pressed=true]{border-color:var(--mint);background:#162f3b}
+#roster button>small,#roster .fleetLine{grid-column:1/-1;margin:0}
+#roster small{display:block;font-weight:400}
+.pilotBadge{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#373b63;color:#d3caff}
+#cloud input[type=checkbox]{width:auto;min-width:0;margin-right:6px}
+#review{scroll-margin-top:12px;overflow-wrap:anywhere}
+.fleetConsole{overflow-wrap:anywhere}
+.fleetConsole [role=status]{color:var(--gold)}
+.fleetConsole [role=status]:empty{display:none}
+#bridge .fleetConsole summary{margin:0;font-weight:600}
+#bridge .fleetConsole details[open]>summary{margin-bottom:12px}
+.fleetConsole details> :not(summary){display:block;width:100%;margin:8px 0}
+.fleetConsole details>.teamContent{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.fleetConsole .teamContent>button{min-height:44px}
+.fleetConsole details label input{margin-right:8px}
+.projectThread{background:#101427;padding:12px;border-left:3px solid var(--mint)}
+.projectThread p{margin:6px 0}
+#projectChannel{width:min(94%,540px);max-height:90dvh;color:inherit;background:#141a30;border:1px solid #526383;border-radius:18px;overflow-wrap:anywhere}
+#projectChannel::backdrop{background:#070710df}
+#channelBody .fleetConsole>div:last-child{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:12px 0}
+#channelBody textarea{max-width:100%;min-height:100px;font:inherit;padding:10px}
+#channelBody select{width:100%}
+#radar{position:absolute;right:6%;top:16%;width:82px;aspect-ratio:1;border-radius:50%;border:1px solid #7befd678;
   background:radial-gradient(circle at 33% 30%,var(--gold) 2px,transparent 3px),radial-gradient(circle at 71% 60%,var(--mint) 2px,transparent 3px),
     repeating-radial-gradient(circle,#8cf3cc44 0 1px,transparent 2px 12px),conic-gradient(from 40deg,#8cf3cc99,transparent 28%),#122537;
   box-shadow:0 0 28px #8cf3cc1f;animation:spinOrbit 25s linear infinite}
-#bridge #loadCrew,#bridge #downloadLog{background:var(--mint);color:#142338}
-#crewSummary{display:flex;flex-wrap:wrap;gap:8px}
-#crewSummary:empty{display:none}
-#crewSummary b{flex-basis:100%}
-#crewSummary button{font-size:13px;padding:8px 12px;color:var(--gold)}
+#bridge #downloadLog{background:var(--mint);color:#142338}
+#crewSummary{display:grid;gap:8px}
+#crewSummary button{font-size:14px;padding:12px;text-align:left;color:var(--gold);min-height:44px}
 .fleetLine{display:flex;gap:4px;margin-top:10px}
 .fleetLine i{flex:1;height:7px;border-radius:3px;background:linear-gradient(to right,var(--mint) var(--approved),#ab97ff var(--approved) var(--done),#191929 var(--done))}
 .reviewProgress{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;margin:18px 0}
 .reviewProgress label{padding:12px;background:#25263e;border-radius:14px;font-size:14px}
 .reviewProgress progress{width:100%;display:block;accent-color:var(--mint)}
-@media(max-width:480px){#radar{width:52px}#bridge .console,#bridge details{padding:12px}.crewRadar{gap:10px}}
+@media(max-width:650px){
+  #radar{width:46px;top:18px}
+  .commandDeck .bridgeWindow{padding:20px}
+  .commandDeck .bridgeWindow::before{top:68%;opacity:.48}
+  .commandDeck #bridgeTitle,#instruments{padding-right:52px}
+  #crewTelemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #crewTelemetry>div{font-size:12px;align-content:start;overflow-wrap:anywhere}
+  #stations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #stations button{height:100%;padding:8px}
+  #stations:has(#accessStation[hidden]) button[aria-controls=sosDeck]{grid-column:1/-1}
+  .commandDeck #cloud .crewLinks,.commandDeck #cloud details{width:100%}
+  .commandDeck #cloud .crewLinks button{flex:1 1 150px;min-height:44px}
+  #bridge .console,#bridge details{padding:12px}
+}
 #roster [aria-pressed=true],#bridge button:hover{color:var(--mint);border-color:var(--mint)}
 .crewGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;padding:12px 0;font-size:14px}
 .crewGrid progress{width:100%;display:block;accent-color:var(--mint)}

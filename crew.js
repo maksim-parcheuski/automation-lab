@@ -41,14 +41,14 @@ function action(text,fn) {
 function announce(text) {
   $("notice").textContent = text;
 }
-function reportSummary(report) {
+function reportSummary(report,includeSOS=true) {
   const entries = Object.values(report.entries);
   const passed = entries.filter(e=>e.passed).length;
   const sos = entries.filter(e=>e.sos).length;
   const last = Math.max(0,...entries.map(e=>e.last));
   const checked = entries.filter(e=>e.check?.attempts);
   const results = checked.length ? ` · ${tr("Knowledge check")}: ${checked.filter(e=>e.check.passed).length}/${checked.length}` : "";
-  return `★ ${passed}/${lessons.length} · SOS: ${sos}${results} · ${tr("Recent activity")}: ${when(last)}`;
+  return `★ ${passed}/${lessons.length}${includeSOS ? ` · SOS: ${sos}` : ""}${results} · ${tr("Recent activity")}: ${when(last)}`;
 }
 function reviewProgress(report,plan) {
   const passed = Object.keys(report.entries).filter(id=>report.entries[id].passed);
@@ -70,7 +70,7 @@ function stats(el,report) {
   const log = report.entries;
   el.replaceChildren(node("h2",tr("Journal of missions")),node("p",reportSummary(report)),
     reviewProgress(report,captainMode ? crew[report.pilot].reply : reply),
-    node("small",tr("Starts – pressing the main button before winning, including intermediate steps; Git — simulator. Hints - Discoveries. Old victories can be without statistics.")));
+    node("small",tr("Runs count attempts and intermediate steps before completion. Git counts simulator commands. Hints count how often a hint was opened. Older missions may lack statistics.")));
   const groups = node("div");
   groups.className = "crewGrid";
   for (const [title,ids] of skills) {
@@ -103,11 +103,12 @@ function stats(el,report) {
 
 function unreadReview() {
   if (!reply) return false;
-  try { return Number(localStorage.getItem(`qa-evolution:read:${reply.pilot}`))<reply.updated; }
+  try { return Number(localStorage.getItem(profileKey(`qa-evolution:read:${reply.pilot}`)))<reply.updated; }
   catch (error) { storageError(error); return true; }
 }
 
 function updateOrders() {
+  renderResume();
   const count = assignedMissions(reply).filter(id=>!done(id)).length;
   const checks = Object.keys(reply?.entries ?? {}).filter(id=>reply.entries[id].request && needsCheck(id)).length;
   $("orders").hidden = !reply;
@@ -164,7 +165,7 @@ function showInbox() {
   el.append(node("h2",tr("Captain’s feedback")));
   if (unreadReview()) el.append(action(tr("Mark as read"),()=>{
     try {
-      localStorage.setItem(`qa-evolution:read:${reply.pilot}`,String(reply.updated));
+      localStorage.setItem(profileKey(`qa-evolution:read:${reply.pilot}`),String(reply.updated));
       updateOrders();
       showInbox();
     } catch (error) { storageError(error); }
@@ -229,6 +230,7 @@ function flightStats(report,ids) {
 let fleetWorld;
 function showFleet(members) {
   $("fleet").hidden = !members.length;
+  $("emptyFleet").hidden = !!members.length;
   const select = $("fleetPilot");
   const previous = select.value;
   select.replaceChildren(new Option(tr("Entire crew"),""));
@@ -280,42 +282,97 @@ function showFleet(members) {
   drawFleet();
 }
 
+function selectStation(id) {
+  if (id==="accessDeck" && $("accessStation").hidden) id = "crewDeck";
+  if (id==="teamDeck" && $("teamStation").hidden) id = "crewDeck";
+  for (const button of $("stations").children) {
+    const panel = $(button.getAttribute("aria-controls"));
+    panel.hidden = panel.id!==id;
+    button.setAttribute("aria-pressed",!panel.hidden);
+  }
+  $("review").hidden = id==="accessDeck" || id==="teamDeck";
+  if (id==="mapDeck") showFleet(Object.values(crew));
+  if (id==="sosDeck") showSignals(Object.values(crew));
+  if (id==="teamDeck" && !$("teamDeck").childElementCount) renderTeams(true);
+  const access = $("accessDeck").querySelector("details");
+  if (access) access.open = id==="accessDeck";
+}
+
+let crewPage = 0;
+const crewPageSize = 12;
+
 function showRoster(lesson) {
   reviewDirty = false;
-  const roster = $("roster");
-  roster.replaceChildren();
   $("review").replaceChildren();
-  $("crewSummary").replaceChildren();
   const members = Object.values(crew);
-  const sos = members.filter(({report})=>Object.values(report.entries).some(item=>item.sos));
-  $("sosFilter").hidden = members.length===0;
-  const visible = $("onlySOS").checked ? sos : members;
-  showFleet(visible);
-  if (!visible.some(m=>m.report.pilot===reviewing)) reviewing = undefined;
-  if (members.length) {
-    $("crewSummary").append(node("b",`${tr("Participants")}: ${members.length} · ${tr("Need help")}: ${sos.length}`));
-    for (const {report,reply:plan} of sos) {
-      for (const [id,entry] of Object.entries(report.entries)) {
-        if (!entry.sos) continue;
-        const label = answeredSOS(entry,plan.entries[id]) ? tr("SOS · Reply saved") : "SOS";
-        $("crewSummary").append(action(`${label} · ${report.name || report.github || report.pilot.slice(0,6)} / ${lessonName(id)} →`,()=>{
-          showReview(report.pilot,id);
-          $("review").querySelector("textarea").focus({preventScroll:true});
-        }));
-      }
+  $("crewSearch").hidden = $("sosFilter").hidden = members.length===0;
+  if (!$("mapDeck").hidden) showFleet(members);
+  if (!$("sosDeck").hidden) showSignals(members);
+  const entries = members.flatMap(({report})=>Object.values(report.entries));
+  $("crewCount").textContent = members.length;
+  $("victories").textContent = entries.filter(item=>item.passed).length;
+  $("unanswered").textContent = pendingRequests(members).length;
+  $("signalCount").textContent = entries.filter(item=>item.sos).length;
+  $("signalCount").classList.toggle("alert",entries.some(item=>item.sos));
+  if (!crew[reviewing]) reviewing = undefined;
+  showCrewPage();
+  if (crew[reviewing]) showReview(reviewing,lesson,false);
+}
+
+function showSignals(members) {
+  $("crewSummary").replaceChildren();
+  for (const {report,reply:plan} of members) {
+    for (const [id,entry] of Object.entries(report.entries)) {
+      if (!entry.sos) continue;
+      const label = answeredSOS(entry,plan.entries[id]) ? tr("SOS · Reply saved") : "SOS";
+      $("crewSummary").append(action(`${label} · ${report.name || report.github || report.pilot.slice(0,6)} / ${lessonName(id)} →`,()=>{
+        showReview(report.pilot,id);
+        $("review").querySelector("textarea").focus({preventScroll:true});
+      }));
     }
   }
-  for (const {report,reply:plan} of visible) {
+  if (!$("crewSummary").childElementCount) $("crewSummary").append(node("small",tr("No active SOS signals.")));
+}
+
+function crewMatches(members,query,onlySOS) {
+  const term = query.trim().toLowerCase().replace(/^@/,"");
+  return members.filter(({report})=>
+    (!term || [report.name,report.github,report.pilot].some(value=>value?.toLowerCase().includes(term))) &&
+    (!onlySOS || Object.values(report.entries).some(item=>item.sos)));
+}
+
+function showCrewPage() {
+  const roster = $("roster");
+  roster.replaceChildren();
+  const members = Object.values(crew);
+  const visible = crewMatches(members,$("crewSearch").value,$("onlySOS").checked);
+  crewPage = Math.max(0,Math.min(crewPage,Math.ceil(visible.length/crewPageSize)-1));
+  const start = crewPage*crewPageSize;
+  const end = Math.min(start+crewPageSize,visible.length);
+  $("crewPages").hidden = visible.length<=crewPageSize;
+  $("crewPrev").disabled = !start;
+  $("crewNext").disabled = end===visible.length;
+  $("crewRange").textContent = visible.length ? `${start+1}–${end} / ${visible.length}` : "";
+  for (const {report,reply:plan} of visible.slice(start,end)) {
     const drafts = lessons.filter(game=>reviewDrafts.has(draftId(report.pilot,game.id))).length;
-    const button = action(`${report.name || report.github || tr("Astronaut")} · ${report.pilot.slice(0,6)}${drafts ? ` · ${tr("Drafts")}: ${drafts}` : ""}\n${reportSummary(report)}`,()=>{
+    const button = action("",()=>{
       showReview(report.pilot);
       $("review").scrollIntoView({block:"start"});
     });
     button.dataset.pilot = report.pilot;
     const avatar = githubAvatar(report.github);
-    if (avatar) button.prepend(avatar);
+    const name = report.name || report.github || tr("Astronaut");
+    const badge = avatar ?? node("span",Array.from(name)[0].toUpperCase());
+    badge.classList.add("pilotBadge");
+    const identity = node("div");
+    identity.append(node("b",name),node("small",`${report.github ? `@${report.github} · ` : ""}${report.pilot.slice(0,6)}${drafts ? ` · ${tr("Drafts")}: ${drafts}` : ""}`));
+    const signals = Object.values(report.entries).filter(item=>item.sos).length;
+    const indicator = node("span",signals ? `SOS · ${signals}` : "→");
+    if (signals) indicator.className = "alert";
+    button.append(badge,identity,indicator,node("small",reportSummary(report,false)));
     const bar = node("span");
     bar.className = "fleetLine";
+    bar.setAttribute("aria-hidden","true");
     for (const w of worlds) {
       const sector = node("i");
       const count = w.ids.filter(id=>report.entries[id]?.passed).length;
@@ -329,9 +386,9 @@ function showRoster(lesson) {
     button.setAttribute("aria-pressed",report.pilot===reviewing);
     roster.append(button);
   }
-  if (crew[reviewing]) showReview(reviewing,lesson,false);
-  else roster.append(node("small",!members.length ? tr("No reports yet. Invite a learner or import a JSON report.") :
-    visible.length ? tr("Choose a participant. Stripes - worlds, purple - passed, mint - confirmed.") : tr("No open ones SOS.")));
+  if (!visible.length) roster.append(node("small",!members.length ? tr("No reports yet. Invite a learner.") :
+    $("crewSearch").value.trim() ? tr("No matching pilots.") : tr("No open SOS requests.")));
+  else if (!crew[reviewing]) roster.append(node("small",tr("Choose a pilot. Each bar represents a world: purple for completed missions, mint for confirmed ones.")));
 }
 function updateSendButton() {
   const send = $("sendReview");
@@ -352,7 +409,7 @@ function showReview(pilot,lesson,scroll=true) {
   const panel = $("review");
   const ids = Object.keys(report.entries);
   const select = node("select");
-  select.setAttribute("aria-label",tr("Mission Mission Mission"));
+  select.setAttribute("aria-label",tr("Mission to review"));
   for (const world of worlds) {
     const group = node("optgroup");
     group.label = world.title;
@@ -533,16 +590,7 @@ function showReview(pilot,lesson,scroll=true) {
   }
   const tools = node("div");
   tools.className = "crewLinks";
-  tools.append(save,discard,action(tr("Save and download reply"),()=>{
-    try {
-      const packet = saveChanges();
-      if (!packet.updated) {
-        saved.textContent = tr("Add an assignment or a comment first.");
-        return;
-      }
-      downloadPacket(packet);
-    } catch (error) { $("reviewMessage").textContent = error.message; }
-  }));
+  tools.append(save,discard);
   const sendGroup = node("div");
   sendGroup.className = "sendGroup";
   sendGroup.append(node("small",tr("Sending shares all saved assignments and comments for this learner.")),send);
@@ -569,10 +617,10 @@ function showReview(pilot,lesson,scroll=true) {
 }
 
 function persistCrew(value) {
-  localStorage.setItem(crewKey,JSON.stringify(value));
+  pilotStorage.setItem(crewKey,JSON.stringify(value));
   crew = value;
 }
-function addReports(packets,plans=new Map(),automatic=false) {
+function addReports(packets,plans) {
   const next = {...crew};
   for (const report of packets) {
     checkPacket(report,"report");
@@ -583,17 +631,13 @@ function addReports(packets,plans=new Map(),automatic=false) {
     next[report.pilot] = {report,reply:remote && remote.updated>plan.updated ? remote : plan};
   }
   persistCrew(next);
-  if (!automatic) {
-    $("onlySOS").checked = false;
-    reviewing = packets[0]?.pilot;
-  }
-  showRoster(automatic ? $("review").querySelector("select")?.value : undefined);
+  showRoster($("review").querySelector("select")?.value);
 }
 function acceptReply(packet) {
   checkPacket(packet,"reply");
-  if (packet.pilot!==journal.pilot) throw new Error(tr("The answer for another astronaut."));
+  if (packet.pilot!==journal.pilot) throw new Error(tr("This reply belongs to another pilot."));
   requireNewer(packet,reply);
-  localStorage.setItem(replyKey,JSON.stringify(packet));
+  pilotStorage.setItem(replyKey,JSON.stringify(packet));
   reply = packet;
   if (!$("play").hidden) {
     showMissionReview();
@@ -604,63 +648,24 @@ function acceptReply(packet) {
   if (!$("map").hidden && !$("itinerary").hidden) showItinerary();
   if (!captainMode) stats($("myStats"),journal);
 }
-function restoreReport(packet) {
-  checkPacket(packet,"report");
-  if (packet.pilot!==journal.pilot && (cleared.size || Object.keys(journal.entries).length || journal.name))
-    throw new Error(tr("The browser already has another profile. To restore, open a clean browser profile."));
-  requireNewer(packet,journal);
-  const ids = Object.keys(packet.entries).filter(id=>packet.entries[id].passed);
-  if ([...cleared].some(id=>!ids.includes(id))) throw new Error(tr("The report does not include missions already completed."));
-  if (!confirm(`${tr("Restore the flight log for")} «${packet.name || tr("Astronaut")}» (${ids.length} ${tr("missions completed)? Current log entries will be replaced")}.`)) return false;
-  const previous = localStorage.getItem(journalKey);
-  localStorage.setItem(journalKey,JSON.stringify(packet));
-  try { localStorage.setItem(key,JSON.stringify(ids)); }
-  catch (error) { localStorage.setItem(journalKey,previous); throw error; }
-  journal = packet;
-  ids.forEach(id=>cleared.add(id));
-  updateScore();
-  openBridge(false);
-  return true;
-}
-function downloadPacket(packet) {
-  const link = node("a");
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(packet,null,2)],{type:"application/json"}));
-  link.download = `qa-${packet.type}-${packet.pilot.slice(0,8)}.json`;
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
-}
-function pickPackets(mode) {
-  const input = $("crewFiles");
-  input.multiple = mode==="crew";
-  input.value = "";
-  input.onchange = async () => {
-    try {
-      const files = [...input.files];
-      if (!files.length) return;
-      if (files.reduce((sum,f)=>sum+f.size,0)>5000000) throw new Error(tr("Download no more 5 MB at once."));
-      const packets = await Promise.all(files.map(async f=>JSON.parse(await f.text())));
-      if (mode==="crew") addReports(packets);
-      else if (mode==="reply") acceptReply(packets[0]);
-      else if (!restoreReport(packets[0])) return;
-      announce(`${tr("Downloaded files")}: ${packets.length}`);
-    } catch (error) { announce(`${tr("Import error")}: ${error.message}`); }
-  };
-  input.click();
-}
 function openBridge(captain) {
   stopFlight();
   captainMode = captain;
+  $("bridge").classList.toggle("commandDeck",captain);
+  $("instruments").hidden = $("crewTelemetry").hidden = !captain;
   $("map").hidden = true;
   $("bridge").hidden = false;
   $("pilot").hidden = captain;
   $("inbox").hidden = captain || !reply;
-  $("fileExchange").open = location.protocol==="file:";
   $("captain").hidden = !captain;
   $("switchRole").textContent = captain ? tr("Flight log") : tr("Captain’s dashboard");
   $("bridgeTitle").textContent = captain ? tr("Captain’s dashboard") : tr("Flight log");
   $("bridgeTitle").focus();
   announce("");
-  if (captain) showRoster();
+  if (captain) {
+    selectStation("crewDeck");
+    showRoster();
+  }
   else {
     $("alias").value = journal.name;
     showInbox();
@@ -681,11 +686,13 @@ function initCrew() {
   $("switchRole").onclick = () => openBridge(!captainMode);
   $("bridgeBack").onclick = showMap;
   $("alias").oninput = () => { journal.name = $("alias").value.trim();saveJournal(); };
-  $("downloadLog").onclick = () => downloadPacket(reportFor(journal,$("includeCode").checked));
-  $("loadCrew").onclick = () => pickPackets("crew");
-  $("onlySOS").onchange = () => showRoster();
-  $("readReply").onclick = () => pickPackets("reply");
-  $("restoreLog").onclick = () => pickPackets("restore");
+  for (const button of $("stations").children) button.onclick = ()=>selectStation(button.getAttribute("aria-controls"));
+  $("crewSearch").oninput = $("onlySOS").onchange = ()=>{
+    crewPage = 0;
+    showCrewPage();
+  };
+  $("crewPrev").onclick = ()=>{ crewPage--; showCrewPage(); };
+  $("crewNext").onclick = ()=>{ crewPage++; showCrewPage(); };
   go.addEventListener("click",()=>{
     if (!wonThisVisit && !$("play").hidden && !byId.get(current).commands)
       recordActivity(item=>item.runs++);

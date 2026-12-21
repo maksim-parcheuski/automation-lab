@@ -44,38 +44,43 @@ async function updateLanguageAccess(user) {
   const option = picker.querySelector('[value="ru"]');
   if (allowed && !option) addRussian(picker);
   if (!allowed && option) {
-    const pending = picker.value==="ru";
     option.remove();
-    if (pending) {
-      picker.value = language;
-      $("applyLanguage").hidden = true;
-    }
+    picker.value = language;
   }
   if (!allowed && language==="ru") {
-    try { localStorage.removeItem(languageKey); }
+    try { pilotStorage.removeItem(profileKey(languageKey)); await cacheWrites; }
     catch (error) { storageError(error); }
     location.reload();
   }
 }
 
 function languageView() {
-  if (!$("bridge").hidden) return {panel:"bridge",captain:captainMode};
+  if (!$("bridge").hidden) return {panel:"bridge",captain:captainMode,reviewing,
+    lesson:$("review").querySelector("select")?.value};
   if (!$("course").hidden) return {panel:"course",track:$("tracks").querySelector('[aria-pressed="true"]').dataset.track};
   if (!$("play").hidden) return {panel:"play",id:current,route:routesQA.findIndex(([, ,ids])=>ids===activeRoute?.ids),
+    project:activeRoute?.project,contract:activeRoute?.project && activeRoute.ids.length===1 ? activeRoute.ids[0] : undefined,
     assigned:activeRoute?.title===tr("Captain’s assignments")};
   return {panel:"map"};
 }
 
 function restoreLanguageView() {
-  const saved = sessionStorage.getItem(languageViewKey);
+  const saved = sessionStorage.getItem(profileKey(languageViewKey));
   if (!saved) return;
-  sessionStorage.removeItem(languageViewKey);
+  sessionStorage.removeItem(profileKey(languageViewKey));
   const view = JSON.parse(saved);
-  if (view.panel==="bridge" && journal) openBridge(view.captain);
+  for (const [id,draft] of view.drafts ?? []) reviewDrafts.set(id,draft);
+  if (view.panel==="bridge" && journal) {
+    if (view.reviewing && crew[view.reviewing]) reviewing = view.reviewing;
+    openBridge(view.captain);
+    if (view.captain && crew[reviewing] && byId.has(view.lesson)) showReview(reviewing,view.lesson,false);
+  }
   if (view.panel==="course" && [...$("tracks").children].some(b=>b.dataset.track===view.track)) showCourse(view.track);
   if (view.panel==="play" && byId.has(view.id) && !prerequisite(view.id)) {
-    const route = view.assigned ? [tr("Captain’s assignments"),"",assignedMissions(reply)] : routesQA[view.route];
-    if (route?.[2].length) launchRoute(route[0],route[2],view.id);
+    if (view.project && view.project.learner!==profileAccount) return openGame(view.id);
+    if (view.project && byId.has(view.contract)) return launchRoute(view.project.name,[view.contract],view.id,view.project);
+    const route = view.assigned && !view.project ? [tr("Captain’s assignments"),"",assignedMissions(reply)] : routesQA[view.route];
+    if (route?.[2].length) launchRoute(view.project?.name ?? route[0],route[2],view.id,view.project);
     else openGame(view.id);
   }
 }
@@ -83,13 +88,28 @@ function restoreLanguageView() {
 async function startLocalizedApp() {
   const picker = document.getElementById("language");
   let startupError;
-  try {
-    const preferred = localStorage.getItem(languageKey);
-    if (preferred==="uk") language = "uk";
-    if (preferred==="ru" && location.protocol!=="file:") {
+  if (location.protocol!=="file:" && supabaseUrl && publishableKey) {
+    try {
       cloudClient = await createCloudClient();
+      const {session} = await checked(cloudClient.auth.getSession());
+      profileAccount = session?.user.id;
+      cloudUser = session?.user;
+    } catch (error) {
+      startupError = error;
+    }
+  }
+  let restored;
+  try { restored = await prepareProfile(); }
+  catch (error) {
+    if (profileAccount && !profileState?.revision) throw error;
+    startupError = error;
+  }
+  try {
+    const preferred = pilotStorage.getItem(profileKey(languageKey));
+    if (preferred==="uk") language = "uk";
+    if (preferred==="ru" && cloudUser) {
       const {user} = await checked(cloudClient.auth.getUser());
-      if (await canUseRussian(cloudClient,user)) {
+      if (user?.id===profileAccount && await canUseRussian(cloudClient,user)) {
         language = "ru";
         addRussian(picker);
       }
@@ -112,24 +132,16 @@ async function startLocalizedApp() {
     }
   }
   picker.value = language;
-  const apply = document.getElementById("applyLanguage");
-  picker.onchange = () => { apply.hidden = picker.value===language; };
-  apply.onclick = () => {
-    const view = languageView();
-    if ((reviewDrafts.size && !confirm(tr("Changing language will discard unsaved reviews. Continue?"))) ||
-        (view.panel==="play" && !confirm(tr("Changing language restarts this mission. Saved progress is kept. Continue?")))) {
-      picker.value = language;
-      apply.hidden = true;
-      picker.focus();
-      return;
-    }
+  picker.onchange = async () => {
+    if (picker.value===language) return;
     try {
-      sessionStorage.setItem(languageViewKey,JSON.stringify(view));
-      localStorage.setItem(languageKey,picker.value);
+      sessionStorage.setItem(profileKey(languageViewKey),JSON.stringify({...languageView(),drafts:[...reviewDrafts]}));
+      pilotStorage.setItem(profileKey(languageKey),picker.value);
+      await cacheWrites;
+      if (cacheFailure) throw cacheFailure;
       location.reload();
     } catch (error) {
       picker.value = language;
-      apply.hidden = true;
       storageError(error);
     }
   };
@@ -143,13 +155,17 @@ async function startLocalizedApp() {
     document.head.append(script);
   })));
   document.body.hidden = false;
+  startProfileSync(restored);
   try { restoreLanguageView(); }
   catch (error) { storageError(error); }
   if (startupError) syncStatus(startupError.message);
 }
 
 if (typeof document!=="undefined") startLocalizedApp().catch(error=>{
-  document.body.replaceChildren(error.message);
+  const retry = document.createElement("button");
+  retry.textContent = tr("Retry");
+  retry.onclick = ()=>location.reload();
+  document.body.replaceChildren(error.message,retry);
   document.body.hidden = false;
   console.error(error);
 });

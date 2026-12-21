@@ -25,10 +25,10 @@ addWorkshop({
     },
     {
       topic:"pw-locator",name:tr("Locator"),title:tr("Survive the redesign"),doc:"locators",interact:locatorGame,
-      lesson:tr("Role and available name are often more sustainable CSS-class and number."),
-      intro:tr("Select the \"Save\" button locator. The simulator will test it on two versions of the form. Change the choice before launch."),
-      hint:tr("In the second version, the order of the buttons and CSS-class. Which property has remained the same?"),
-      win:tr("In both versions, there was exactly one button. If the names repeat, first narrow down the search area.")
+      lesson:tr("A button’s role and accessible name often survive changes to its CSS class and position."),
+      intro:tr("Choose a locator that finds the Save button in both versions of the form."),
+      hint:tr("The buttons changed order and the Save button changed class. What stayed the same?"),
+      win:tr("Your locator matched exactly one Save button in each form. If several buttons share a name, narrow the search to the relevant form first.")
     },
     {
       topic:"pw-action",name:tr("Click"),title:tr("There's a button, no click"),doc:"actionability",
@@ -210,7 +210,7 @@ function runModel(options,run) {
 }
 
 function locatorGame() {
-  const forms = [[tr("Save"),tr("Cancellation")],[tr("Cancellation"),tr("Save")]].map((labels,i)=>{
+  const forms = [[tr("Save"),tr("Cancel")],[tr("Cancel"),tr("Save")]].map((labels,i)=>{
     const form = document.createElement("div");
     form.className = "miniPage";
     form.append(`${tr("Version")} ${i+1}`);
@@ -218,11 +218,11 @@ function locatorGame() {
       const button = document.createElement("button");
       button.textContent = label;
       if (label===tr("Save")) button.className = i ? "primary" : "save";
-      button.onclick = () => { form.querySelector("small").textContent = `${tr("Pushed")}: ${label}`; };
+      button.onclick = () => { form.querySelector("small").textContent = `${tr("Clicked")}: ${label}`; };
       form.append(button);
     }
     const message = document.createElement("small");
-    message.textContent = i ? tr("Class class: .primary") : tr("Class class: .save");
+    message.textContent = i ? "CSS: .primary" : "CSS: .save";
     form.append(message);
     scene.append(form);
     return form;

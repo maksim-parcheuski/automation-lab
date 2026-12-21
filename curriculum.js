@@ -190,6 +190,7 @@ function showCourse(track = "js") {
   cancelRun();
   scene.replaceChildren();
   $("play").hidden = true;
+  reportOrbitLocation();
   $("map").hidden = true;
   $("course").hidden = false;
   for (const button of $("tracks").children) button.setAttribute("aria-pressed",button.dataset.track===track);

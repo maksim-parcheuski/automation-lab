@@ -4,12 +4,31 @@
 const supabaseUrl = "https://cnzzikzkwicqobjsrxsz.supabase.co";
 const publishableKey = "sb_publishable_x3wvaLGlZ4lbfMgVVvsm-g_l-1ti0HY";
 let cloudClient, cloudUser;
+let profileAccount, watchingAuth = false;
+
+// The namespace stays fixed until reload, including during sign-out and late writes.
+function profileKey(key) {
+  return profileAccount ? `qa-evolution:account:${profileAccount}:${key}` : key;
+}
+
+function useSession(session) {
+  if (session?.user.id!==profileAccount) {
+    cloudUser = undefined;
+    clearTimeout(uploadTimer);
+    document.body.hidden = true;
+    location.reload();
+    return false;
+  }
+  cloudUser = session?.user;
+  return true;
+}
 // Pilot ID -> latest reply revision confirmed by the cloud.
 const cloudCrew = new Map();
+const crewRevisions = new Map();
 const sendingReviews = new Set();
 const invitationKey = "qa-evolution:invitation";
 const returnKey = "qa-evolution:return";
-let uploadTimer, uploading, refreshing, invitation;
+let uploadTimer, uploading, sharingReport, revoking, refreshing, invitation;
 
 function githubName(user) {
   const login = user?.user_metadata?.user_name ?? user?.user_metadata?.preferred_username;
@@ -45,7 +64,7 @@ function syncKey() {
 function subscription() {
   if (!cloudUser) return;
   const value = JSON.parse(localStorage.getItem(syncKey()));
-  if (value && (!uuidPattern.test(value.captain) || !validTime(value.sent))) throw new Error(tr("Check your auto-save settings."));
+  if (value && (!uuidPattern.test(value.captain) || !validTime(value.sent))) throw new Error(tr("Check your report sharing settings."));
   return value;
 }
 function syncStatus(text) {
@@ -57,26 +76,45 @@ function scheduleUpload() {
   if (!cloudUser) return;
   uploadTimer = setTimeout(uploadProgress,1600);
 }
-async function sendProgress(captain,includeCode,automatic=false) {
+async function sendProgress(captain,manualPacket) {
   const owner = cloudUser.id;
-  const packet = reportFor(journal,includeCode);
+  const packet = manualPacket ?? reportFor(journal,false);
   packet.github = githubName(cloudUser);
   const reports = cloudClient.from("qa_reports");
-  if (automatic) {
+  if (!manualPacket) {
     const row = await checked(reports.update({packet}).eq("owner",owner).eq("pilot",packet.pilot)
       .eq("captain",captain).select("pilot").maybeSingle());
     if (!row) throw new Error(tr("Access withdrawn. Check the log connection."));
   } else await checked(reports.upsert({pilot:packet.pilot,owner,captain,packet}));
   return packet.updated;
 }
+async function shareReport(captain,includeCode,enable=false) {
+  if (sharingReport || revoking) throw new Error(tr("Wait for the current sharing operation to finish."));
+  const key = syncKey();
+  const packet = reportFor(journal,includeCode);
+  const send = async()=>{
+    if (uploading) await Promise.allSettled([uploading]);
+    if (!cloudUser || syncKey()!==key) throw new Error(tr("Update postponed."));
+    const sent = await sendProgress(captain,packet);
+    if (!cloudUser || syncKey()!==key) throw new Error(tr("Update postponed."));
+    if (enable || subscription()?.captain===captain) {
+      localStorage.setItem(key,JSON.stringify({captain,sent}));
+      if (journal.updated>sent) scheduleUpload();
+    }
+  };
+  sharingReport = send();
+  try { await sharingReport; }
+  finally { sharingReport = undefined; }
+}
+
 async function uploadProgress() {
-  if (!cloudUser || uploading) return;
+  if (!cloudUser || uploading || sharingReport) return;
+  const key = syncKey();
   try {
     const link = subscription();
     if (!link || journal.updated<=link.sent) return;
-    const key = syncKey();
-    syncStatus(tr("Keeping the progress…"));
-    uploading = sendProgress(link.captain,false,true);
+    syncStatus(tr("Saving progress…"));
+    uploading = sendProgress(link.captain);
     const sent = await uploading;
     if (!cloudUser || syncKey()!==key || subscription()?.captain!==link.captain) return;
     localStorage.setItem(key,JSON.stringify({...link,sent}));
@@ -84,6 +122,7 @@ async function uploadProgress() {
     renderSOS();
     if (journal.updated>sent) scheduleUpload();
   } catch (error) {
+    if (!cloudUser || syncKey()!==key) return;
     const message = `${tr("Out of sync")}: ${error.message}`;
     syncStatus(message);
     renderSOS(message);
@@ -91,36 +130,73 @@ async function uploadProgress() {
   finally { uploading = undefined; }
 }
 
+async function crewChanges(uid) {
+  const tables = ["qa_reports","qa_replies"];
+  const [reports,replies] = await Promise.all(tables.map(table=>readPages(options=>
+    cloudClient.from(table).select("pilot,sync_revision",options).eq("captain",uid),["pilot"])));
+  const versions = new Map(replies.map(row=>[row.pilot,row.sync_revision]));
+  const changed = reports.filter(({pilot,sync_revision})=>{
+    const known = crewRevisions.get(pilot);
+    return !known || known.member!==crew[pilot] || known.report!==sync_revision || known.reply!==versions.get(pilot);
+  });
+  const [rows,plans] = await Promise.all(tables.map(async table=>{
+    const packets = [];
+    for (let i=0;i<changed.length;i+=50) {
+      if (cloudUser?.id!==uid) throw new Error(tr("Update postponed."));
+      const ids = changed.slice(i,i+50).map(row=>row.pilot);
+      packets.push(...await readPages(options=>cloudClient.from(table).select("pilot,packet,sync_revision",options)
+        .eq("captain",uid).in("pilot",ids),["pilot"]));
+    }
+    return packets;
+  }));
+  return {reports,rows,plans};
+}
+
 async function refreshCrew() {
   if (refreshing || !cloudUser || !captainMode || $("bridge").hidden) return;
-  if (reviewDirty) return tr("Save the current analysis before updating.");
+  if (reviewDirty) return tr("Save your review before refreshing.");
   refreshing = true;
   const uid = cloudUser.id;
   try {
-    const [rows,plans] = await Promise.all(["qa_reports","qa_replies"].map(table=>
-      checked(cloudClient.from(table).select("pilot,packet").eq("captain",uid))));
+    const {reports,rows,plans} = await crewChanges(uid);
     if (uid!==cloudUser?.id || !captainMode || $("bridge").hidden || reviewDirty) return tr("Update postponed.");
     const saved = new Map(plans.map(({pilot,packet})=>{
-      if (checkPacket(packet,"reply").pilot!==pilot) throw new Error(tr("Captain's wrong answer."));
+      if (checkPacket(packet,"reply").pilot!==pilot) throw new Error(tr("The reply does not match the pilot ID."));
       return [pilot,packet];
     }));
     const changes = [];
     const imported = [];
     const errors = [];
+    const invalid = new Set();
     for (const {pilot,packet} of rows) {
       try {
-        if (checkPacket(packet,"report").pilot!==pilot) throw new Error(tr("Wrong ID report."));
+        if (checkPacket(packet,"report").pilot!==pilot) throw new Error(tr("The report does not match the pilot ID."));
         const old = crew[pilot];
         requireNewer(packet,old?.report);
         if (old?.report.updated===packet.updated && !(saved.get(pilot)?.updated>old.reply.updated) &&
           Object.keys(packet.entries).every(id=>packet.entries[id].code===old.report.entries[id]?.code)) continue;
         changes.push(...reportChanges(old?.report,packet));
         imported.push(packet);
-      } catch (error) { errors.push(`${pilot.slice(0,6)}: ${error.message}`); }
+      } catch (error) {
+        invalid.add(pilot);
+        errors.push(`${pilot.slice(0,6)}: ${error.message}`);
+      }
     }
-    cloudCrew.clear();
-    rows.forEach(row=>cloudCrew.set(row.pilot,saved.get(row.pilot)?.updated ?? 0));
-    if (imported.length) addReports(imported,saved,true);
+    const active = new Set(reports.map(row=>row.pilot));
+    const fetched = new Set(rows.map(row=>row.pilot));
+    for (const pilot of cloudCrew.keys()) {
+      if (!active.has(pilot) || invalid.has(pilot) || (!fetched.has(pilot) && !crew[pilot])) {
+        cloudCrew.delete(pilot);
+        crewRevisions.delete(pilot);
+      }
+    }
+    if (imported.length) addReports(imported,saved);
+    const versions = new Map(plans.map(row=>[row.pilot,row.sync_revision]));
+    for (const {pilot,sync_revision} of rows) {
+      if (invalid.has(pilot)) continue;
+      cloudCrew.set(pilot,saved.get(pilot)?.updated ?? 0);
+      crewRevisions.set(pilot,{report:sync_revision,reply:versions.get(pilot),member:crew[pilot]});
+    }
     updateSendButton();
     if (changes.length) {
       const news = $("crewNews");
@@ -128,7 +204,7 @@ async function refreshCrew() {
       news.prepend(...changes.slice(0,20).map(text=>node("p",text)));
       while (news.childElementCount>20) news.lastChild.remove();
     }
-    const message = `${tr("Crew")} · ${rows.length} · ${new Date().toLocaleTimeString(language)}`;
+    const message = `${tr("Crew")} · ${reports.length} · ${new Date().toLocaleTimeString(language)}`;
     if (errors.length) throw new Error(errors.join("; "));
     $("cloudStatus").textContent = message;
     return message;
@@ -137,6 +213,7 @@ async function refreshCrew() {
 
 function pollCrew() {
   if (document.hidden || !navigator.onLine || !cloudUser) return;
+  queueTeamProgress(true);
   if (captainMode && !$("bridge").hidden) {
     refreshCrew().catch(error=>announce(`${tr("Update error")}: ${error.message}`));
   } else if (!$("map").hidden || !$("bridge").hidden || !$("play").hidden) {
@@ -145,8 +222,8 @@ function pollCrew() {
 }
 async function sendReview(packet) {
   const {pilot} = packet;
-  if (!cloudUser || !cloudCrew.has(pilot)) throw new Error(tr("Get your reports first and pick a student."));
-  if (!packet.updated) throw new Error(tr("Save the analysis first."));
+  if (!cloudUser || !cloudCrew.has(pilot)) throw new Error(tr("Refresh the crew list and select a learner."));
+  if (!packet.updated) throw new Error(tr("Save your review first."));
   const captain = cloudUser.id;
   await checked(cloudClient.from("qa_replies").upsert({pilot,captain,packet}));
   if (cloudUser?.id===captain && cloudCrew.has(pilot)) cloudCrew.set(pilot,packet.updated);
@@ -159,20 +236,20 @@ async function fetchReview(automatic=false) {
   if (automatic && reply) query = query.gt("packet->updated",reply.updated);
   const row = await checked(query.maybeSingle());
   if (owner!==cloudUser?.id || pilot!==journal.pilot) return;
-  if (!row) return tr("No new answer yet.");
+  if (!row) return tr("No new feedback yet.");
   if (automatic && reply && row.packet.updated<=reply.updated) return;
   acceptReply(row.packet);
   if (automatic) {
-    if (!$("bridge").hidden && !captainMode) announce(tr("There's a new analysis. Open the expedition below."));
+    if (!$("bridge").hidden && !captainMode) announce(tr("New feedback from your captain. Open the expedition below."));
   }
-  return tr("Analysis obtained.");
+  return tr("Feedback received.");
 }
 function initSync() {
   try {
     const url = new URL(location.href);
     const id = new URLSearchParams(url.hash.slice(1)).get("invite");
     if (id!==null) {
-      if (!uuidPattern.test(id)) throw new Error(tr("Incorrect reference of the invitation."));
+      if (!uuidPattern.test(id)) throw new Error(tr("Invalid invitation link."));
       sessionStorage.setItem(invitationKey,id);
       url.hash = "";
       history.replaceState(null,"",url);
@@ -182,7 +259,8 @@ function initSync() {
     $("invitePrompt").onclick = () => openBridge(false);
     const resume = sessionStorage.getItem(returnKey);
     sessionStorage.removeItem(returnKey);
-    connectCloud().then(()=>{
+    connectCloud().then(ready=>{
+      if (!ready) return;
       if ((invitation || resume) && !$("map").hidden) openBridge(!invitation && resume==="captain");
       else if (!$("bridge").hidden) renderCloud();
       scheduleUpload();
@@ -199,7 +277,7 @@ function initSync() {
 }
 
 async function createCloudClient() {
-  if (!supabaseUrl || !publishableKey) throw new Error(tr("We do URL project and public key Supabase."));
+  if (!supabaseUrl || !publishableKey) throw new Error(tr("Set the Supabase project URL and publishable key."));
   if (location.protocol==="file:") throw new Error(tr("To enter, open the application through HTTPS or localhost."));
   await new Promise((resolve,reject)=>{
     const script = document.createElement("script");
@@ -207,7 +285,7 @@ async function createCloudClient() {
     script.integrity = "sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7";
     script.crossOrigin = "anonymous";
     script.onload = resolve;
-    script.onerror = () => reject(new Error(tr("I couldn't get the client back up Supabase.")));
+    script.onerror = () => reject(new Error(tr("Could not load the Supabase client.")));
     document.head.append(script);
   });
   return window.supabase.createClient(supabaseUrl,publishableKey,{auth:{flowType:"pkce"}});
@@ -215,32 +293,26 @@ async function createCloudClient() {
 
 async function connectCloud() {
   cloudClient ??= await createCloudClient();
-  cloudClient.auth.onAuthStateChange((event,session)=>{
-    const changed = cloudUser?.id!==session?.user.id;
-    cloudUser = session?.user;
-    if (changed || event==="INITIAL_SESSION" || event==="USER_UPDATED" || event==="TOKEN_REFRESHED") {
-      setTimeout(()=>updateLanguageAccess(cloudUser),0);
-    }
-    if (changed) {
-      cloudCrew.clear();
-      updateSendButton();
-      clearTimeout(uploadTimer);
-      $("crewNews").replaceChildren();
-      syncStatus("");
-      renderSOS();
-    }
-    if (changed && !$("bridge").hidden) setTimeout(renderCloud,0);
-  });
-  const {data,error} = await cloudClient.auth.getSession();
-  if (error) throw error;
-  cloudUser = data.session?.user;
+  if (!watchingAuth) {
+    watchingAuth = true;
+    cloudClient.auth.onAuthStateChange((event,session)=>{
+      if (!useSession(session)) return;
+      if (event==="INITIAL_SESSION" || event==="USER_UPDATED" || event==="TOKEN_REFRESHED") {
+        setTimeout(()=>updateLanguageAccess(cloudUser),0);
+      }
+    });
+  }
+  const {session} = await checked(cloudClient.auth.getSession());
+  if (!useSession(session)) return false;
+  $("orbitLink").hidden = !cloudUser;
+  return true;
 }
 
 function cloudAction(label,run) {
   return action(label,async event=>{
     const button = event.currentTarget;
     button.disabled = true;
-    announce(tr("Link to the base…"));
+    announce(tr("Connecting…"));
     try {
       const message = await run();
       if (message) announce(message);
@@ -253,6 +325,24 @@ async function checked(query) {
   const {data,error} = await query;
   if (error) throw error;
   return data;
+}
+
+// Supabase can cap a response below our requested page size.
+async function readPages(select,order) {
+  const rows = [];
+  const uid = cloudUser?.id;
+  let total;
+  do {
+    let query = select(rows.length ? {} : {count:"exact"});
+    for (const column of order) query = query.order(column);
+    const {data,count,error} = await query.range(rows.length,rows.length+99);
+    if (error) throw error;
+    if (uid!==cloudUser?.id) throw new Error(tr("Update postponed."));
+    total ??= count;
+    if (total==null || (!data.length && rows.length<total)) throw new Error(tr("List changed. Refresh to try again."));
+    rows.push(...data);
+  } while (rows.length<total);
+  return rows;
 }
 
 function languageMembers(reports,grants) {
@@ -291,7 +381,7 @@ function languageAccessPanel(uid) {
     if (busy || uid!==cloudUser?.id) return;
     busy = true;
     for (const control of body.querySelectorAll("button,input")) control.disabled = true;
-    message.textContent = tr("Link to the base…");
+    message.textContent = tr("Connecting…");
     try {
       message.textContent = await task();
     } catch (error) {
@@ -347,8 +437,8 @@ function languageAccessPanel(uid) {
   }
   async function refresh() {
     const [reports,rows] = await Promise.all([
-      checked(cloudClient.from("qa_reports").select("owner,name:packet->>name,login:packet->>github").eq("captain",uid)),
-      checked(grants().select("user_id"))
+      readPages(options=>cloudClient.from("qa_reports").select("owner,name:packet->>name,login:packet->>github",options).eq("captain",uid),["owner"]),
+      readPages(options=>grants().select("user_id",options),["user_id"])
     ]);
     members = languageMembers(reports,rows);
     render();
@@ -367,10 +457,24 @@ function languageAccessPanel(uid) {
 
 function renderCloud() {
   const el = $("cloud");
+  $("teamStation").hidden = !cloudUser || !captainMode;
+  $("myTeams").hidden = !cloudUser || captainMode;
+  $("teamDeck").replaceChildren();
+  $("myTeams").replaceChildren();
+  if (!$("myTeams").hidden) renderTeams(false);
+  if (!$("teamDeck").hidden) selectStation($("teamStation").hidden ? "crewDeck" : "teamDeck");
+  const manageAccess = captainMode && isLanguageOwner(cloudUser);
+  $("accessStation").hidden = !manageAccess;
+  $("accessDeck").replaceChildren();
+  if (manageAccess) {
+    const access = languageAccessPanel(cloudUser.id);
+    $("accessDeck").append(access);
+    access.open = !$("accessDeck").hidden;
+  } else if (!$("accessDeck").hidden) selectStation("crewDeck");
   $("crewNews").hidden = !captainMode || !$("crewNews").childElementCount;
   el.replaceChildren();
   if (location.protocol==="file:" || (!supabaseUrl && !publishableKey)) {
-    el.append(node("small",tr("Local mode · Exchange through JSON. Cloud not connected.")));
+    el.append(node("small",tr("Local mode. Progress stays on this device.")));
     return;
   }
   el.className = "console";
@@ -379,8 +483,9 @@ function renderCloud() {
       action(tr("Reject the invitation"),clearInvitation));
   }
   if (!cloudUser) {
+    el.append(node("small",tr("Sign in to sync your private progress and code across devices. Sharing with a captain is optional.")));
     el.append(cloudAction(tr("Sign in with GitHub"),async()=>{
-      await connectCloud();
+      if (!await connectCloud()) return;
       if (!cloudUser) {
         sessionStorage.setItem(returnKey,captainMode ? "captain" : "pilot");
         await checked(cloudClient.auth.signInWithOAuth({provider:"github",options:{redirectTo:location.origin+location.pathname}}));
@@ -405,13 +510,13 @@ function renderCloud() {
     }),node("small",tr("Signing out does not delete local data on this device.")),
     cloudAction(tr("Sign out"),async()=>{
       await checked(cloudClient.auth.signOut());
-      return tr("Exit accomplished.");
+      return tr("Signed out.");
     }));
   el.append(profile,status);
   if (captainMode) {
     const link = node("input");
     link.readOnly = true;
-    link.setAttribute("aria-label",tr("Link of invitation"));
+    link.setAttribute("aria-label",tr("Invitation link"));
     link.value = `${location.origin}${location.pathname}#invite=${uid}`;
     const copy = cloudAction(tr("Copy invitation link"),async()=>{
       await navigator.clipboard.writeText(link.value);
@@ -421,11 +526,10 @@ function renderCloud() {
     const tools = node("div");
     tools.className = "crewLinks";
     tools.append(copy,cloudAction(tr("Refresh crew"),refreshCrew));
-    account.append(node("b",tr("Link of invitation")),link,
+    account.append(node("b",tr("Invitation link")),link,
       node("small",tr("The dashboard refreshes every 30 seconds. When editing, the update is suspended.")),
       action(tr("Clear notifications"),()=>{ $("crewNews").replaceChildren();$("crewNews").hidden = true; }));
     el.append(tools,account);
-    if (isLanguageOwner(cloudUser)) el.append(languageAccessPanel(uid));
     setTimeout(pollCrew,0);
     return;
   }
@@ -433,60 +537,66 @@ function renderCloud() {
   mentor.placeholder = tr("Captain ID");
   mentor.setAttribute("aria-label",tr("ID of the captain"));
   const link = subscription();
-  if (link) el.append(node("b",`☁ ${tr("Connected to the captain · autosave on")}`));
+  if (link) el.append(node("b",`☁ ${tr("Automatic captain reports enabled")}`));
   mentor.value = link?.captain ?? invitation ?? "";
   if (link && invitation && invitation!==link.captain) {
     el.append(node("small",tr("Already connected to another captain. This invitation has not changed who receives your reports.")));
   }
   mentor.readOnly = !!invitation || !!link;
   const settings = node("details");
-  settings.append(node("summary",tr("Sharing and cloud backup")));
+  settings.append(node("summary",tr("Sharing with your captain")));
   if (link) settings.append(node("small",`${tr("Captain")}: ${link.captain}`));
-  const auto = cloudAction(link ? tr("Turn off auto-save") : invitation ? tr("Join crew and enable autosave") : tr("Enable auto-save"),async()=>{
+  const auto = cloudAction(link ? tr("Stop automatic reports") : invitation ? tr("Join crew and send automatic reports") : tr("Send reports automatically"),async()=>{
       const key = syncKey();
       if (link) {
+        if (sharingReport || revoking) throw new Error(tr("Wait for the current sharing operation to finish."));
         localStorage.removeItem(key);
         syncStatus("");
         renderCloud();
-        return tr("Autosave is off. The captain retains data already shared.");
+        return tr("Automatic reports are off. The captain retains data already shared.");
       }
       const captain = mentor.value.trim().toLowerCase();
-      if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Check ID Captain: I need another account."));
-      if (!confirm(`${tr("Automatically share progress, notes, GitHub login and SOS without code with this captain?")}\n${captain}`)) return tr("Shipping cancelled.");
-      const sent = await sendProgress(captain,false);
-      localStorage.setItem(key,JSON.stringify({captain,sent}));
-      syncStatus(tr("☁ Auto-save included"));
+      if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Enter a captain ID different from your own."));
+      if (!confirm(`${tr("Automatically share progress, notes, GitHub login and SOS without code with this captain?")}\n${captain}`)) return tr("Sharing cancelled.");
+      await shareReport(captain,false,true);
+      syncStatus(tr("☁ Automatic reports enabled"));
       clearInvitation();
       scheduleUpload();
-      return tr("Progress transferred. Auto-save included.");
+      return tr("Progress shared. Automatic reports are on.");
     });
   const sharing = link ? settings : el;
   if (!link && !invitation) el.append(node("small",tr("Open your captain’s invitation link or enter their ID below.")),mentor);
-  sharing.append(node("small",tr("Report includes your login on GitHub, call sign, progress, questions and SOS. Autosave replaces the cloud copy with a report without code.")));
+  sharing.append(node("small",tr("Report includes your login on GitHub, call sign, progress, questions and SOS. Automatic reports never include code.")));
   if (!link) auto.className = "primaryCrew";
-  sharing.append(auto,cloudAction(tr("Send report once"),async()=>{
+  const include = node("label");
+  const includeCode = node("input");
+  includeCode.type = "checkbox";
+  include.append(includeCode,tr("Include the latest passing solutions from the editor"));
+  sharing.append(auto,include,cloudAction(tr("Send report once"),async()=>{
       const captain = mentor.value.trim().toLowerCase();
-      if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Check ID of the captain."));
-      if (!confirm(`${tr("Send report once")}${$("includeCode").checked ? tr(" with code") : tr(" without code")}?\n${tr("Captain")}: ${captain}`)) return tr("Shipping cancelled.");
-      await sendProgress(captain,$("includeCode").checked);
+      if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Check the captain ID."));
+      if (!confirm(`${tr("Send report once")}${includeCode.checked ? tr(" with code") : tr(" without code")}?\n${tr("Captain")}: ${captain}`)) return tr("Sharing cancelled.");
+      await shareReport(captain,includeCode.checked);
+      includeCode.checked = false;
       if (invitation===captain) clearInvitation();
-      return tr("Report passed over.");
+      return tr("Report sent.");
     }));
   el.append(cloudAction(tr("Get review"),()=>fetchReview()));
   settings.append(
-    cloudAction(tr("Recover your report from the cloud"),async()=>{
-      const row = await checked(reports().select("packet").eq("owner",uid).maybeSingle());
-      if (!row) return tr("There's no report in the cloud.");
-      return restoreReport(row.packet) ? tr("Journal restored.") : tr("Restoration cancelled.");
-    }),
-    cloudAction(tr("Revoke access and delete cloud copy"),async()=>{
+    cloudAction(tr("Stop sharing and delete the shared report"),async()=>{
+      if (sharingReport || revoking) throw new Error(tr("Wait for the current sharing operation to finish."));
       if (!confirm(tr("Delete your report and the captain’s reply from the cloud? Local copies will remain."))) return tr("Removal cancelled.");
-      localStorage.removeItem(syncKey());
-      if (uploading) await Promise.allSettled([uploading]);
-      await checked(reports().delete().eq("owner",uid));
-      syncStatus("");
-      renderCloud();
-      return tr("No cloud copies. Local copies are retained.");
+      revoking = true;
+      try {
+        localStorage.removeItem(syncKey());
+        if (uploading) await Promise.allSettled([uploading]);
+        if (cloudUser?.id!==uid) return tr("Update postponed.");
+        await checked(reports().delete().eq("owner",uid));
+        if (cloudUser?.id!==uid) return tr("Update postponed.");
+        syncStatus("");
+        renderCloud();
+        return tr("Sharing stopped. Your private profile is unchanged.");
+      } finally { revoking = false; }
     }));
   el.append(settings,account);
   setTimeout(pollCrew,0);

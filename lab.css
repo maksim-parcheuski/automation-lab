@@ -10,8 +10,7 @@ header{padding:20px 0 24px;display:grid;grid-template-columns:1fr auto auto}
 .languagePicker{position:relative;display:flex;align-items:center;justify-self:end}
 .languagePicker svg{position:absolute;left:12px;color:var(--mint);pointer-events:none}
 #language{padding:8px 8px 8px 36px;font-size:14px}
-#language,#sound,#applyLanguage{min-height:44px}
-#applyLanguage{grid-column:1/-1;justify-self:end;background:var(--mint);color:#142338;font-size:14px}
+#language,#sound{min-height:44px}
 strong{font-size:21px;letter-spacing:-.8px}
 .mark{background:var(--mint);color:#161629;width:36px;height:36px;display:grid;place-items:center;border-radius:12px;font:900 30px/1 monospace}
 button,select{color:inherit;background:#2c2c44;border:1px solid #444461;border-radius:12px;font:600 15px system-ui;padding:12px 15px;cursor:pointer}
@@ -24,6 +23,7 @@ button:disabled{opacity:.48;cursor:default}
 #checkpoint::backdrop{background:#070710df}
 #checkpoint h2{margin:0;font-size:20px}
 #checkpoint label{display:block;margin:16px 0}
+#checkpoint label small{display:block;color:var(--soft);margin-top:6px}
 #checkpoint pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mint);margin:6px 0}
 #checkpoint input{width:110px;background:#111122;color:white;font:inherit;border:1px solid var(--soft);padding:10px;border-radius:10px;margin-right:12px}
 #checkpoint form button{background:var(--mint);color:#142338;width:100%;margin-bottom:10px}
@@ -50,7 +50,7 @@ nav .done b,.success,summary{color:var(--mint)}
 @keyframes float{50%{transform:translateY(-5px)}}
 .bot{width:77%;aspect-ratio:1;animation:pop .25s ease-out;filter:drop-shadow(0 5px 2px #18133466)}
 @keyframes pop{from{transform:translateY(-12px) scale(.8)}}
-.task{display:flex;flex-direction:column;min-height:466px;justify-content:center}
+.task{display:flex;flex-direction:column;min-height:466px;justify-content:center;overflow-wrap:anywhere}
 h1{font-size:clamp(27px,3vw,38px);letter-spacing:-1.4px;line-height:1.12;margin:0}
 p{margin:14px 0 22px;color:var(--soft)}
 pre,.output{white-space:pre-wrap;background:#111120;color:#d3c0ff;border-radius:14px;font:16px/1.65 monospace;padding:16px;margin:12px 0;overflow-wrap:anywhere}
@@ -60,13 +60,13 @@ pre,.output{white-space:pre-wrap;background:#111120;color:#d3c0ff;border-radius:
 #feedback{white-space:pre-line;margin:14px 0;font-size:15px}
 #feedback:not(.success){color:var(--gold)}
 #go{background:var(--mint);color:#112d28;flex:1;border:0}
-.actions button{height:52px;font-size:17px}
+.actions button{min-height:52px;font-size:17px}
 #reset{font-size:22px;width:52px;padding:0}
 summary{cursor:pointer;font-size:14px;margin-top:18px}
 details p{font-size:15px;margin-bottom:0}
 footer{padding:20px 4px;color:#a6a4be}
 label{display:block;margin:12px 0}
-input[type=range]{width:100%;accent-color:var(--mint)}
+input[type=range]{width:100%;margin-inline:0;accent-color:var(--mint)}
 pre input,textarea{background:#21213b;border:1px solid #7769ad;color:#e1dbff;font:inherit;padding:6px;border-radius:7px}
 pre input{width:7ch}
 textarea{display:block;resize:vertical;width:100%;line-height:1.55}
@@ -102,7 +102,6 @@ pre select{padding:4px}
   .sessionTools{grid-column:1/-1;margin:0;justify-content:space-between}
   #language{padding-left:30px;padding-right:4px}
   .languagePicker svg{left:8px}
-  #applyLanguage{padding:8px}
 }
 @media(max-width:430px){nav button{font-size:0}nav b{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
