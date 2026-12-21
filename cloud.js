@@ -4,7 +4,9 @@
 const supabaseUrl = "https://cnzzikzkwicqobjsrxsz.supabase.co";
 const publishableKey = "sb_publishable_x3wvaLGlZ4lbfMgVVvsm-g_l-1ti0HY";
 let cloudClient, cloudUser;
-const cloudCrew = new Set();
+// Pilot ID -> latest reply revision confirmed by the cloud.
+const cloudCrew = new Map();
+const sendingReviews = new Set();
 const invitationKey = "qa-evolution:invitation";
 const returnKey = "qa-evolution:return";
 let uploadTimer, uploading, refreshing, invitation;
@@ -29,8 +31,9 @@ function reportChanges(before,after) {
   const changes = [];
   for (const [id,item] of Object.entries(after.entries)) {
     const old = before?.entries[id];
-    if (item.sos && !old?.sos) changes.push(`SOS · ${lessonName(id)}`);
+    if (item.sos && (!old?.sos || item.note!==old.note || item.sosAt!==old.sosAt)) changes.push(`SOS · ${lessonName(id)}`);
     if (before && item.passed && !old?.passed) changes.push(`★ ${tr("Completed")} · ${lessonName(id)}`);
+    if (item.check?.attempts>(old?.check?.attempts ?? 0)) changes.push(`${tr("Knowledge check")} · ${lessonName(id)} · ${item.check.last}/3`);
   }
   if (!before) changes.unshift(tr("New member"));
   return changes.map(text=>`${after.name || after.github || after.pilot.slice(0,6)}: ${text}`);
@@ -115,9 +118,10 @@ async function refreshCrew() {
         imported.push(packet);
       } catch (error) { errors.push(`${pilot.slice(0,6)}: ${error.message}`); }
     }
-    if (imported.length) addReports(imported,saved,true);
     cloudCrew.clear();
-    rows.forEach(row=>cloudCrew.add(row.pilot));
+    rows.forEach(row=>cloudCrew.set(row.pilot,saved.get(row.pilot)?.updated ?? 0));
+    if (imported.length) addReports(imported,saved,true);
+    updateSendButton();
     if (changes.length) {
       const news = $("crewNews");
       news.hidden = false;
@@ -135,10 +139,19 @@ function pollCrew() {
   if (document.hidden || !navigator.onLine || !cloudUser) return;
   if (captainMode && !$("bridge").hidden) {
     refreshCrew().catch(error=>announce(`${tr("Update error")}: ${error.message}`));
-  } else if (!$("map").hidden || !$("bridge").hidden) {
-    fetchReview(true).catch(error=>syncStatus(`${tr("I couldn't get a look at it")}: ${error.message}`));
+  } else if (!$("map").hidden || !$("bridge").hidden || !$("play").hidden) {
+    fetchReview(true).catch(error=>syncStatus(`${tr("Could not load feedback")}: ${error.message}`));
   }
 }
+async function sendReview(packet) {
+  const {pilot} = packet;
+  if (!cloudUser || !cloudCrew.has(pilot)) throw new Error(tr("Get your reports first and pick a student."));
+  if (!packet.updated) throw new Error(tr("Save the analysis first."));
+  const captain = cloudUser.id;
+  await checked(cloudClient.from("qa_replies").upsert({pilot,captain,packet}));
+  if (cloudUser?.id===captain && cloudCrew.has(pilot)) cloudCrew.set(pilot,packet.updated);
+}
+
 async function fetchReview(automatic=false) {
   const owner = cloudUser.id;
   const pilot = journal.pilot;
@@ -150,7 +163,6 @@ async function fetchReview(automatic=false) {
   if (automatic && reply && row.packet.updated<=reply.updated) return;
   acceptReply(row.packet);
   if (automatic) {
-    $("orders").textContent = tr("✦ Captain's new response");
     if (!$("bridge").hidden && !captainMode) announce(tr("There's a new analysis. Open the expedition below."));
   }
   return tr("Analysis obtained.");
@@ -207,6 +219,7 @@ async function connectCloud() {
     }
     if (changed) {
       cloudCrew.clear();
+      updateSendButton();
       clearTimeout(uploadTimer);
       $("crewNews").replaceChildren();
       syncStatus("");
@@ -299,48 +312,57 @@ function renderCloud() {
   }
   const uid = cloudUser.id;
   const reports = () => cloudClient.from("qa_reports");
-  const replies = () => cloudClient.from("qa_replies");
   const profile = node("div",githubName(cloudUser) ? `@${githubName(cloudUser)}` : "GitHub");
   const avatar = githubAvatar(githubName(cloudUser));
   if (avatar) profile.prepend(avatar);
   const status = node("small",$("syncState").textContent);
   status.id = "cloudStatus";
-  el.append(profile,node("span",`${tr("My")} ID: ${uid}`),node("small",tr("Signing out does not delete local data on this device.")),status,
+  const account = node("details");
+  account.append(node("summary",tr("Account and ID")),node("span",`${tr("My")} ID: ${uid}`),
+    cloudAction(tr("Copy my ID"),async()=>{
+      await navigator.clipboard.writeText(uid);
+      return tr("ID copied.");
+    }),node("small",tr("Signing out does not delete local data on this device.")),
     cloudAction(tr("Sign out"),async()=>{
       await checked(cloudClient.auth.signOut());
       return tr("Exit accomplished.");
     }));
+  el.append(profile,status);
   if (captainMode) {
-    if (isLanguageOwner(cloudUser)) el.append(languageAccessPanel(uid));
     const link = node("input");
     link.readOnly = true;
     link.setAttribute("aria-label",tr("Link of invitation"));
     link.value = `${location.origin}${location.pathname}#invite=${uid}`;
-    el.append(node("b",tr("Invite a student")),link,cloudAction(tr("Copy the invitation"),async()=>{
-      link.select();
+    const copy = cloudAction(tr("Copy invitation link"),async()=>{
       await navigator.clipboard.writeText(link.value);
       return tr("Link copied.");
-    }),node("small",tr("The dashboard refreshes every 30 seconds. When editing, the update is suspended.")),
-      cloudAction(tr("Receive crew reports"),refreshCrew),
-      action(tr("Clear notifications"),()=>{ $("crewNews").replaceChildren();$("crewNews").hidden = true; }),
-      cloudAction(tr("Send saved review to selected learner"),async()=>{
-        if (!cloudCrew.has(reviewing) || !crew[reviewing]) throw new Error(tr("Get your reports first and pick a student."));
-        const {reply:packet,report} = crew[reviewing];
-        if (!packet.updated) throw new Error(tr("Save the analysis first."));
-        await checked(replies().upsert({pilot:reviewing,captain:uid,packet}));
-        return `${tr("Review sent")}: ${report.name || report.pilot}`;
-      }));
+    });
+    copy.className = "primaryCrew";
+    const tools = node("div");
+    tools.className = "crewLinks";
+    tools.append(copy,cloudAction(tr("Refresh crew"),refreshCrew));
+    account.append(node("b",tr("Link of invitation")),link,
+      node("small",tr("The dashboard refreshes every 30 seconds. When editing, the update is suspended.")),
+      action(tr("Clear notifications"),()=>{ $("crewNews").replaceChildren();$("crewNews").hidden = true; }));
+    el.append(tools,account);
+    if (isLanguageOwner(cloudUser)) el.append(languageAccessPanel(uid));
     setTimeout(pollCrew,0);
     return;
   }
   const mentor = node("input");
-  mentor.placeholder = tr("ID captain from his office");
+  mentor.placeholder = tr("Captain ID");
   mentor.setAttribute("aria-label",tr("ID of the captain"));
   const link = subscription();
-  if (link) el.append(node("b",`☁ ${tr("Auto-save included")} · ${tr("Captain")}: ${link.captain}`));
-  mentor.value = invitation ?? link?.captain ?? "";
-  el.append(mentor,node("small",tr("Report includes your login on GitHub, call sign, progress, questions and SOS. Autosave replaces the cloud copy with a report without code.")),
-    cloudAction(link ? tr("Turn off auto-save") : invitation ? tr("Adopt and enable auto-saving") : tr("Enable auto-save"),async()=>{
+  if (link) el.append(node("b",`☁ ${tr("Connected to the captain · autosave on")}`));
+  mentor.value = link?.captain ?? invitation ?? "";
+  if (link && invitation && invitation!==link.captain) {
+    el.append(node("small",tr("Already connected to another captain. This invitation has not changed who receives your reports.")));
+  }
+  mentor.readOnly = !!invitation || !!link;
+  const settings = node("details");
+  settings.append(node("summary",tr("Sharing and cloud backup")));
+  if (link) settings.append(node("small",`${tr("Captain")}: ${link.captain}`));
+  const auto = cloudAction(link ? tr("Turn off auto-save") : invitation ? tr("Join crew and enable autosave") : tr("Enable auto-save"),async()=>{
       const key = syncKey();
       if (link) {
         localStorage.removeItem(key);
@@ -350,23 +372,28 @@ function renderCloud() {
       }
       const captain = mentor.value.trim().toLowerCase();
       if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Check ID Captain: I need another account."));
-      if (!confirm(`${tr("Share progress, login, notes and")} SOS ${tr("with the captain")} ${captain} ${tr("Automatically, without a decision code")}?`)) return tr("Shipping cancelled.");
+      if (!confirm(`${tr("Automatically share progress, notes, GitHub login and SOS without code with this captain?")}\n${captain}`)) return tr("Shipping cancelled.");
       const sent = await sendProgress(captain,false);
       localStorage.setItem(key,JSON.stringify({captain,sent}));
       syncStatus(tr("☁ Auto-save included"));
       clearInvitation();
       scheduleUpload();
       return tr("Progress transferred. Auto-save included.");
-    }),
-    cloudAction(tr("Hand over the report to the captain"),async()=>{
+    });
+  const sharing = link ? settings : el;
+  if (!link && !invitation) el.append(node("small",tr("Open your captain’s invitation link or enter their ID below.")),mentor);
+  sharing.append(node("small",tr("Report includes your login on GitHub, call sign, progress, questions and SOS. Autosave replaces the cloud copy with a report without code.")));
+  if (!link) auto.className = "primaryCrew";
+  sharing.append(auto,cloudAction(tr("Send report once"),async()=>{
       const captain = mentor.value.trim().toLowerCase();
       if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Check ID of the captain."));
-      if (!confirm(`${tr("Open the captain")} ${captain} ${tr("report-access")}${$("includeCode").checked ? tr(" with code") : tr(" without code")}?`)) return tr("Shipping cancelled.");
+      if (!confirm(`${tr("Send report once")}${$("includeCode").checked ? tr(" with code") : tr(" without code")}?\n${tr("Captain")}: ${captain}`)) return tr("Shipping cancelled.");
       await sendProgress(captain,$("includeCode").checked);
       if (invitation===captain) clearInvitation();
       return tr("Report passed over.");
-    }),
-    cloudAction(tr("Get review"),()=>fetchReview()),
+    }));
+  el.append(cloudAction(tr("Get review"),()=>fetchReview()));
+  settings.append(
     cloudAction(tr("Recover your report from the cloud"),async()=>{
       const row = await checked(reports().select("packet").eq("owner",uid).maybeSingle());
       if (!row) return tr("There's no report in the cloud.");
@@ -381,6 +408,7 @@ function renderCloud() {
       renderCloud();
       return tr("No cloud copies. Local copies are retained.");
     }));
+  el.append(settings,account);
   setTimeout(pollCrew,0);
 }
 

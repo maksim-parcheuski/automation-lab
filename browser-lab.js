@@ -166,7 +166,7 @@ function scopeGame() {
     button.onclick = () => {
       const [,answer,reason] = cases[index];
       $("feedback").textContent = reason;
-      if (i!==answer) return;
+      if (i!==answer) return wrongChoice();
       lock(true);
       go.disabled = false;
       if (index===cases.length-1) win();
@@ -185,7 +185,7 @@ function runModel(options,run) {
   controls.append(choices);
   go.disabled = true;
   go.textContent = tr("▶ Check on all versions");
-  options.forEach((label,i)=>{
+  for (const [i,label] of shuffled(options.entries())) {
     const button = document.createElement("button");
     button.textContent = label;
     button.setAttribute("aria-pressed",false);
@@ -195,7 +195,10 @@ function runModel(options,run) {
       go.disabled = false;
       go.onclick = () => {
         const error = run(i);
-        if (error) $("feedback").textContent = error;
+        if (error) {
+          wrongChoice();
+          $("feedback").textContent = error;
+        }
         else {
           for (const action of scene.querySelectorAll("button")) action.disabled = true;
           win();
@@ -203,7 +206,7 @@ function runModel(options,run) {
       };
     };
     choices.append(button);
-  });
+  }
 }
 
 function locatorGame() {

@@ -122,6 +122,19 @@ function lock(locked) {
 }
 
 function win() {
+  if (needsCheck(current)) {
+    lock(true);
+    if (!journal) {
+      $("feedback").textContent = $("storage").textContent;
+      go.disabled = true;
+      return;
+    }
+    $("feedback").textContent = tr("Solution accepted. Pass the knowledge check to earn the star.");
+    go.disabled = false;
+    go.textContent = tr("Knowledge check");
+    go.onclick = () => openCheck(current,win);
+    return;
+  }
   tone(880);
   recordWin();
   if (!done(current)) starBurst();
@@ -186,6 +199,7 @@ function openGame(index) {
   go.textContent = tr("▶  Run");
   engines[world.engine](game);
   startLog(game);
+  showCheckNotice();
 }
 
 $("back").onclick = showMap;

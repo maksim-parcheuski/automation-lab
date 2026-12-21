@@ -46,7 +46,9 @@ function reportSummary(report) {
   const passed = entries.filter(e=>e.passed).length;
   const sos = entries.filter(e=>e.sos).length;
   const last = Math.max(0,...entries.map(e=>e.last));
-  return `★ ${passed}/${lessons.length} · SOS: ${sos} · ${tr("Recent activity")}: ${when(last)}`;
+  const checked = entries.filter(e=>e.check?.attempts);
+  const results = checked.length ? ` · ${tr("Knowledge check")}: ${checked.filter(e=>e.check.passed).length}/${checked.length}` : "";
+  return `★ ${passed}/${lessons.length} · SOS: ${sos}${results} · ${tr("Recent activity")}: ${when(last)}`;
 }
 function reviewProgress(report,plan) {
   const passed = Object.keys(report.entries).filter(id=>report.entries[id].passed);
@@ -87,9 +89,11 @@ function stats(el,report) {
   if (!records.length) el.append(node("p",tr("After the first attempt, there will be missions here. In the lesson, you can leave a question or call the captain through SOS.")));
   for (const [id,item] of records) {
     const row = node("details");
-    row.append(node("summary",`${item.sos ? "SOS · " : ""}${item.passed ? "★" : "○"} ${lessonName(id)}`),
+    const score = item.check?.attempts ? ` · ${item.check.last}/3` : "";
+    row.append(node("summary",`${item.sos ? "SOS · " : ""}${item.passed ? "★" : "○"} ${lessonName(id)}${score}`),
       node("p",`${tr("Runs")}: ${item.runs} · ${tr("Hints")}: ${item.hints} · ${when(item.last)}`));
     if (item.note) row.append(node("p",item.note));
+    if (item.check) row.append(node("p",checkSummary(item.check)));
     if (item.code!==undefined) row.append(node("pre",item.code));
     if (captainMode) row.append(action(tr("Review mission"),()=>showReview(report.pilot,id)));
     else row.append(action(tr("To the mission"),()=>openGame(reachableMission(id))));
@@ -97,34 +101,114 @@ function stats(el,report) {
   }
 }
 
+function unreadReview() {
+  if (!reply) return false;
+  try { return Number(localStorage.getItem(`qa-evolution:read:${reply.pilot}`))<reply.updated; }
+  catch (error) { storageError(error); return true; }
+}
+
 function updateOrders() {
   const count = assignedMissions(reply).filter(id=>!done(id)).length;
+  const checks = Object.keys(reply?.entries ?? {}).filter(id=>reply.entries[id].request && needsCheck(id)).length;
   $("orders").hidden = !reply;
   $("orders").onclick = () => {
     openBridge(false);
     $("inbox").scrollIntoView({block:"start"});
   };
-  $("orders").textContent = count ? `✦ ${tr("Appointed")}: ${count}` : reply ? tr("There's a response from the captain") : "";
+  const labels = [];
+  if (unreadReview()) labels.push(`✦ ${tr("New reply")}`);
+  if (checks) labels.push(`${tr("Knowledge check")}: ${checks}`);
+  if (count) labels.push(`${tr("Assigned missions")}: ${count}`);
+  $("orders").textContent = labels.join(" · ") || tr("Captain’s feedback");
+}
+function answeredSOS(item,review) {
+  return !!(item?.sos && item.sosAt && review?.comment.trim() && review.answeredSOS===item.sosAt);
+}
+
+function pendingRequests(members) {
+  const requests = [];
+  for (const {report,reply:plan} of members) {
+    for (const [id,item] of Object.entries(report.entries)) {
+      if (item.sos && !answeredSOS(item,plan.entries[id])) {
+        requests.push({pilot:report.pilot,id,time:item.sosAt ?? item.last});
+      }
+    }
+  }
+  return requests.sort((a,b)=>a.time-b.time);
+}
+
+function showMissionReview() {
+  const el = $("missionReview");
+  const review = reply?.entries[current];
+  el.hidden = !review;
+  el.replaceChildren();
+  if (!review) return;
+  if (review.assigned) el.append(node("b",`✦ ${tr("Captain’s assignments")}`));
+  if (review.comment) el.append(node("p",review.comment));
+  el.append(node("small",`${tr("Captain’s feedback")} · ${verdicts[review.status]}`));
+  if (review.request && needsCheck(current)) el.append(node("b",tr("Captain requested a knowledge check")));
+  if (answeredSOS(journal?.entries[current],review)) {
+    el.append(node("b",tr("SOS · Answer received")));
+    el.append(action(tr("Close SOS"),()=>{
+      $("sos").click();
+      $("logNote").open = true;
+      $("sos").focus();
+    }));
+  }
 }
 function showInbox() {
   const el = $("inbox");
   el.replaceChildren();
+  el.hidden = captainMode || !reply;
   if (!reply) return;
-  el.append(node("h2",tr("expedition · Captain's response")));
+  el.append(node("h2",tr("Captain’s feedback")));
+  if (unreadReview()) el.append(action(tr("Mark as read"),()=>{
+    try {
+      localStorage.setItem(`qa-evolution:read:${reply.pilot}`,String(reply.updated));
+      updateOrders();
+      showInbox();
+    } catch (error) { storageError(error); }
+  }));
   const assigned = assignedMissions(reply);
   const next = assigned.find(id=>!done(id));
-  if (next) el.append(action(`${tr("Continue the expedition")} · ${assigned.filter(done).length}/${assigned.length} →`,()=>
-    launchRoute(tr("Captain’s assignments"),assigned,reachableMission(next))));
-  for (const id of new Set([...assigned,...Object.keys(reply.entries)])) {
+  if (next) {
+    const resume = action(`${tr("Continue the expedition")} · ${assigned.filter(done).length}/${assigned.length} →`,()=>
+      launchRoute(tr("Captain’s assignments"),assigned,reachableMission(next)));
+    resume.className = "primaryCrew";
+    el.append(resume);
+  }
+  const more = node("details");
+  let extra = 0;
+  const answered = Object.keys(reply.entries).filter(id=>answeredSOS(journal.entries[id],reply.entries[id]));
+  const checks = Object.keys(reply.entries).filter(id=>reply.entries[id].request && needsCheck(id));
+  for (const id of new Set([...checks,...answered,...assigned,...Object.keys(reply.entries)])) {
     const r = reply.entries[id];
     const card = node("div");
     card.className = "console";
+    if (answered.includes(id)) card.append(node("b",tr("SOS · Answer received")));
     card.append(node("b",`${r.assigned ? "✦ " : ""}${lessonName(id)}`),
       node("span",`${done(id) ? tr("★ Completed") : tr("Not passed")} · ${verdicts[r.status]}`));
     if (r.comment) card.append(node("p",r.comment));
-    if (r.assigned) card.append(action(prerequisite(id) ? tr("Start training →") : tr("Open →"),()=>launchRoute(tr("Captain’s assignments"),assigned,reachableMission(id))));
-    el.append(card);
+    if (r.request) {
+      const due = needsCheck(id);
+      card.append(node("b",due ? tr("Captain requested a knowledge check") : `✓ ${tr("Knowledge check")}`));
+      if (due && done(id)) card.append(action(tr("Knowledge check"),()=>openCheck(id,()=>{
+        updateOrders();
+        announce("✓ 3/3");
+      })));
+    }
+    card.append(action(prerequisite(id) ? tr("Start training →") : tr("Open →"),()=>{
+      if (r.assigned) launchRoute(tr("Captain’s assignments"),assigned,reachableMission(id));
+      else openGame(reachableMission(id));
+    }));
+    if (r.comment || id===next || (r.request && needsCheck(id))) el.append(card);
+    else { more.append(card); extra++; }
   }
+  if (extra) {
+    more.prepend(node("summary",`${tr("Other missions")} · ${extra}`));
+    el.append(more);
+  }
+  if (!Object.keys(reply.entries).length) el.append(node("p",tr("No active assignments or comments.")));
 }
 function flightStats(report,ids) {
   const log = report.entries;
@@ -209,11 +293,15 @@ function showRoster(lesson) {
   showFleet(visible);
   if (!visible.some(m=>m.report.pilot===reviewing)) reviewing = undefined;
   if (members.length) {
-    $("crewSummary").append(node("b",`${tr("Participants")}: ${members.length} · ${tr("I need help")}: ${sos.length}`));
-    for (const {report} of sos) {
+    $("crewSummary").append(node("b",`${tr("Participants")}: ${members.length} · ${tr("Need help")}: ${sos.length}`));
+    for (const {report,reply:plan} of sos) {
       for (const [id,entry] of Object.entries(report.entries)) {
         if (!entry.sos) continue;
-        $("crewSummary").append(action(`SOS · ${report.name || report.github || report.pilot.slice(0,6)} / ${lessonName(id)} →`,()=>showReview(report.pilot,id)));
+        const label = answeredSOS(entry,plan.entries[id]) ? tr("SOS · Reply saved") : "SOS";
+        $("crewSummary").append(action(`${label} · ${report.name || report.github || report.pilot.slice(0,6)} / ${lessonName(id)} →`,()=>{
+          showReview(report.pilot,id);
+          $("review").querySelector("textarea").focus({preventScroll:true});
+        }));
       }
     }
   }
@@ -241,11 +329,23 @@ function showRoster(lesson) {
     button.setAttribute("aria-pressed",report.pilot===reviewing);
     roster.append(button);
   }
-  if (crew[reviewing]) showReview(reviewing,lesson);
-  else roster.append(node("small",!members.length ? tr("No reports yet. Ask the student to download the report in the logbook.") :
+  if (crew[reviewing]) showReview(reviewing,lesson,false);
+  else roster.append(node("small",!members.length ? tr("No reports yet. Invite a learner or import a JSON report.") :
     visible.length ? tr("Choose a participant. Stripes - worlds, purple - passed, mint - confirmed.") : tr("No open ones SOS.")));
 }
-function showReview(pilot,lesson) {
+function updateSendButton() {
+  const send = $("sendReview");
+  if (!send) return;
+  send.hidden = !cloudUser || !cloudCrew.has(reviewing);
+  const revision = crew[reviewing]?.reply.updated;
+  const sent = !reviewDirty && revision && revision===cloudCrew.get(reviewing);
+  const sending = sendingReviews.has(reviewing);
+  send.disabled = !!(sending || sent || (!reviewDirty && !revision));
+  send.textContent = sending ? tr("Sending…") : sent ? `✓ ${tr("Review sent")}` :
+    reviewDirty || !revision ? tr("Save and send to learner") : tr("Send saved reply");
+}
+
+function showReview(pilot,lesson,scroll=true) {
   reviewDirty = false;
   reviewing = pilot;
   const {report,reply:plan} = crew[pilot];
@@ -258,14 +358,18 @@ function showReview(pilot,lesson) {
     group.label = world.title;
     for (const id of world.ids) {
       const item = report.entries[id];
-      const option = node("option",`${item?.sos ? "SOS · " : ""}${item?.passed ? "★ " : ""}${byId.get(id).title}`);
+      const pending = plan.entries[id]?.request && checkDue(id,item,plan.entries[id]);
+      const score = pending ? ` · ${tr("Knowledge check")}` : item?.check?.attempts ? ` · ${item.check.last}/3` : "";
+      const option = node("option",`${item?.sos ? "SOS · " : ""}${item?.passed ? "★ " : ""}${byId.get(id).title}${score}`);
       option.value = id;
       group.append(option);
     }
     select.append(group);
   }
   const unfinished = lessons.find(game=>reviewDrafts.has(draftId(pilot,game.id)));
-  select.value = lesson ?? unfinished?.id ?? ids.find(id=>report.entries[id].sos) ?? ids[0] ?? lessons[0].id;
+  const queue = pendingRequests(Object.values(crew));
+  select.value = lesson ?? unfinished?.id ?? queue.find(r=>r.pilot===pilot)?.id ??
+    ids.find(id=>report.entries[id].sos) ?? ids[0] ?? lessons[0].id;
   const editor = node("div");
   editor.className = "console";
   const notes = node("div");
@@ -273,6 +377,10 @@ function showReview(pilot,lesson) {
   assigned.type = "checkbox";
   const label = node("label");
   label.append(assigned,tr(" Include on the expedition"));
+  const requestCheck = node("input");
+  requestCheck.type = "checkbox";
+  const checkLabel = node("label");
+  checkLabel.append(requestCheck,tr("Request a world knowledge check"));
   const comment = node("textarea");
   comment.maxLength = 1200;
   comment.placeholder = tr("Comment or assignment for an astronaut");
@@ -286,26 +394,50 @@ function showReview(pilot,lesson) {
   }
   const saved = node("span");
   saved.setAttribute("role","status");
+  const save = action(tr("Save locally"),()=>{
+    try {
+      saveChanges();
+      $("reviewMessage").textContent = tr("Saved on this device · not sent");
+    } catch (error) { saved.textContent = error.message; }
+  });
+  const nextRequest = action(tr("Next unanswered SOS →"),()=>{
+    const next = queue.find(r=>r.pilot!==pilot || r.id!==select.value);
+    if (next) showReview(next.pilot,next.id);
+  });
   const discard = action(tr("Cancel the changes"),()=>{
     reviewDrafts.delete(draftId(pilot,select.value));
     refresh();
   });
   function markDraft() {
     reviewDirty = true;
-    reviewDrafts.set(draftId(pilot,select.value),{assigned:assigned.checked,comment:comment.value,status:status.value});
-    saved.textContent = tr("A draft in this tab · not shipped before preservation.");
+    save.disabled = false;
+    reviewDrafts.set(draftId(pilot,select.value),{assigned:assigned.checked,comment:comment.value,status:status.value,requestCheck:requestCheck.checked});
+    saved.textContent = tr("Draft · not sent");
     discard.hidden = false;
+    updateSendButton();
   }
-  for (const field of [assigned,comment,status]) field.oninput = markDraft;
+  for (const field of [assigned,comment,status,requestCheck]) field.oninput = markDraft;
   function refresh() {
     const id = select.value;
     const item = report.entries[id];
     const draft = reviewDrafts.get(draftId(pilot,id));
     const review = draft ?? plan.entries[id];
+    nextRequest.hidden = !queue.some(r=>r.pilot!==pilot || r.id!==id);
     reviewDirty = !!draft;
+    save.disabled = !draft;
     discard.hidden = !draft;
     saved.textContent = draft ? tr("A draft from this tab has been restored.") : "";
-    notes.replaceChildren(node("b",lessonName(id)),node("p",item?.note || tr("No explanation")));
+    notes.replaceChildren(node("b",lessonName(id)));
+    if (item?.sos) {
+      const request = node("p",`${answeredSOS(item,review) ? tr("SOS · Reply saved") : tr("SOS · Waiting for help")} · ${when(item.sosAt ?? item.last)}`);
+      request.className = "requestLabel";
+      notes.append(request);
+    }
+    notes.append(node("p",item?.note || tr("No explanation")));
+    if (item?.check) notes.append(node("p",checkSummary(item.check)));
+    const requested = plan.entries[id]?.request && checkDue(id,item,plan.entries[id]);
+    requestCheck.checked = draft ? draft.requestCheck : !!requested;
+    if (requested) notes.append(node("b",tr("Captain requested a knowledge check")));
     const game = byId.get(id);
     const prompt = node("details");
     prompt.append(node("summary",tr("Task and question for analysis")),node("p",game.intro),
@@ -318,23 +450,59 @@ function showReview(pilot,lesson) {
     status.disabled = !item?.passed;
     assigned.checked = !!review?.assigned;
     comment.value = review?.comment ?? "";
+    updateSendButton();
   }
   select.onchange = refresh;
   refresh();
-  const save = action(tr("Save review"),()=>{
+  function saveChanges() {
+    if (!reviewDirty) return plan;
     const next = structuredClone(plan);
     const entry = {assigned:assigned.checked,comment:comment.value,status:status.value};
-    if (!entry.assigned && !entry.comment && entry.status==="pending") delete next.entries[select.value];
+    const request = report.entries[select.value];
+    const previous = plan.entries[select.value];
+    if (request?.sos && request.sosAt && entry.comment.trim()) {
+      if (entry.comment!==previous?.comment || answeredSOS(request,previous)) entry.answeredSOS = request.sosAt;
+    }
+    if (requestCheck.checked) {
+      entry.request = previous?.request && checkDue(select.value,request,previous) ? previous.request :
+        Math.max(Date.now(),plan.updated+1,(request?.check?.request ?? 0)+1);
+    }
+    if (!entry.request && !entry.assigned && !entry.comment && entry.status==="pending") delete next.entries[select.value];
     else next.entries[select.value] = entry;
     next.order = assignedMissions(next);
     next.updated = Math.max(Date.now(),plan.updated+1);
+    persistCrew({...crew,[pilot]:{report,reply:next}});
+    reviewDrafts.delete(draftId(pilot,select.value));
+    showRoster(select.value);
+    return next;
+  }
+  const send = action(tr("Save and send to learner"),async()=>{
+    if (sendingReviews.has(pilot)) return;
+    const recipient = report.name || report.github || pilot.slice(0,6);
+    const captain = cloudUser?.id;
+    sendingReviews.add(pilot);
+    let packet;
+    function notify(message) {
+      if (captain!==cloudUser?.id) return;
+      if (reviewing===pilot && !reviewDirty && $("reviewMessage") && crew[pilot]?.reply===packet)
+        $("reviewMessage").textContent = message;
+      else announce(message);
+    }
     try {
-      persistCrew({...crew,[pilot]:{report,reply:next}});
-      reviewDrafts.delete(draftId(pilot,select.value));
-      showRoster(select.value);
-      $("reviewMessage").textContent = tr("Save locally. Pass the answer to the student.");
-    } catch (error) { saved.textContent = error.message; }
+      packet = saveChanges();
+      updateSendButton();
+      notify(`${tr("Sending…")} ${recipient}`);
+      await sendReview(packet);
+      notify(`✓ ${tr("Review sent")}: ${recipient}`);
+    } catch (error) {
+      if (packet) notify(`${recipient} · ${tr("Saved on this device · not sent")}: ${error.message}`);
+      else saved.textContent = error.message;
+    } finally {
+      sendingReviews.delete(pilot);
+      updateSendButton();
+    }
   });
+  send.id = "sendReview";
   saved.id = "reviewMessage";
   const presets = node("details");
   presets.append(node("summary",tr("Assign entire route")));
@@ -363,8 +531,22 @@ function showReview(pilot,lesson) {
       refresh();
     }));
   }
-  editor.append(node("b",tr("Personal expedition")),presets,assignments,select,notes,label,status,comment,save,discard,saved,
-    action(tr("Download the saved response"),()=>downloadPacket(plan)));
+  const tools = node("div");
+  tools.className = "crewLinks";
+  tools.append(save,discard,action(tr("Save and download reply"),()=>{
+    try {
+      const packet = saveChanges();
+      if (!packet.updated) {
+        saved.textContent = tr("Add an assignment or a comment first.");
+        return;
+      }
+      downloadPacket(packet);
+    } catch (error) { $("reviewMessage").textContent = error.message; }
+  }));
+  const sendGroup = node("div");
+  sendGroup.className = "sendGroup";
+  sendGroup.append(node("small",tr("Sending shares all saved assignments and comments for this learner.")),send);
+  editor.append(node("b",tr("Personal expedition")),presets,select,notes,label,checkLabel,status,comment,sendGroup,saved,tools,nextRequest,assignments);
   const details = node("div");
   stats(details,report);
   panel.replaceChildren(node("h2",report.name || report.github || tr("Astronaut")),editor,details,
@@ -382,7 +564,8 @@ function showReview(pilot,lesson) {
     }));
   for (const button of $("roster").querySelectorAll("button"))
     button.setAttribute("aria-pressed",button.dataset.pilot===pilot);
-  if (lesson) editor.scrollIntoView({block:"nearest"});
+  updateSendButton();
+  if (scroll && lesson) editor.scrollIntoView({block:"start"});
 }
 
 function persistCrew(value) {
@@ -412,6 +595,10 @@ function acceptReply(packet) {
   requireNewer(packet,reply);
   localStorage.setItem(replyKey,JSON.stringify(packet));
   reply = packet;
+  if (!$("play").hidden) {
+    showMissionReview();
+    showCheckNotice();
+  }
   showInbox();
   updateOrders();
   if (!$("map").hidden && !$("itinerary").hidden) showItinerary();
@@ -466,6 +653,8 @@ function openBridge(captain) {
   $("map").hidden = true;
   $("bridge").hidden = false;
   $("pilot").hidden = captain;
+  $("inbox").hidden = captain || !reply;
+  $("fileExchange").open = location.protocol==="file:";
   $("captain").hidden = !captain;
   $("switchRole").textContent = captain ? tr("Flight log") : tr("Captain’s dashboard");
   $("bridgeTitle").textContent = captain ? tr("Captain’s dashboard") : tr("Flight log");

@@ -154,7 +154,10 @@ function factory(game) {
     $("feedback").textContent = "";
     go.onclick = () => {
       if (matchesExpected(output,game.target)) win();
-      else $("feedback").textContent = `${tr("It worked")} [${output.join(", ")}]. ${tr("We need to")} [${game.target.join(", ")}].`;
+      else {
+        wrongChoice();
+        $("feedback").textContent = `${tr("It worked")} [${output.join(", ")}]. ${tr("We need to")} [${game.target.join(", ")}].`;
+      }
     };
   }
   for (const option of game.options) {

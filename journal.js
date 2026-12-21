@@ -21,9 +21,12 @@ function checkPacket(data,type) {
     if (!byId.has(id) || !isRecord(item)) throw new Error(tr("Unknown mission in file."));
     const ok = type==="report"
       ? validCount(item.runs) && validCount(item.hints) && validTime(item.last) && validTime(item.passed) &&
-        typeof item.sos==="boolean" && validText(item.note,1200) &&
+        typeof item.sos==="boolean" && (item.sosAt===undefined || validTime(item.sosAt)) && validText(item.note,1200) &&
+        (item.check===undefined || validCheck(item.check)) &&
         (item.code===undefined || validText(item.code,20000))
       : typeof item.assigned==="boolean" && validText(item.comment,1200) &&
+        (item.request===undefined || (validTime(item.request) && item.request>0)) &&
+        (item.answeredSOS===undefined || validTime(item.answeredSOS)) &&
         ["pending","understood","approved"].includes(item.status);
     if (!ok) throw new Error(`${tr("Incorrect recording")}: ${id}`);
     if (type==="report" && item.passed) {
@@ -45,8 +48,10 @@ function newEntry() {
 
 function reportFor(log,includeCode) {
   const entries = {};
-  for (const [id,{runs,hints,last,passed,note,sos,code}] of Object.entries(log.entries)) {
+  for (const [id,{runs,hints,last,passed,note,sos,sosAt,code}] of Object.entries(log.entries)) {
     entries[id] = {runs,hints,last,passed,note,sos};
+    if (log.entries[id].check) entries[id].check = {...log.entries[id].check};
+    if (sos && sosAt) entries[id].sosAt = sosAt;
     if (includeCode && code!==undefined) entries[id].code = code;
   }
   return {...newPacket("report",log.pilot),name:log.name,updated:log.updated,entries};
@@ -92,8 +97,10 @@ function saveJournal() {
 function recordActivity(edit) {
   if (!journal) return;
   const entry = journal.entries[current] ??= newEntry();
+  const {sos,note} = entry;
   entry.last = Date.now();
   edit(entry);
+  if (entry.sos && (!sos || note!==entry.note)) entry.sosAt = Math.max(entry.last,journal.updated+1);
   return saveJournal();
 }
 
@@ -150,11 +157,13 @@ function startLog(game) {
     $("play").hidden = true;
     cancelRun();
     openBridge(false);
+    $("fileExchange").open = true;
     announce(location.protocol==="file:" ? tr("Download the JSON report and send it to your captain.")
       : tr("Sign in and send the report using your captain’s ID, or download and share the JSON file."));
   };
   $("sos").onclick = () => {
     const saved = recordActivity(item=>item.sos=!item.sos);
+    showMissionReview();
     renderSOS(saved ? "" : $("notice").textContent);
     if (!journal.entries[current].sos && saved && !$("shareSOS").hidden) {
       $("sosStatus").textContent = tr("SOS closed locally. Share the updated report to notify your captain.");
@@ -163,9 +172,11 @@ function startLog(game) {
   };
   $("reflection").oninput = () => {
     const saved = recordActivity(item=>item.note=$("reflection").value);
+    if (journal.entries[current].sos) showMissionReview();
     renderSOS(saved ? "" : $("notice").textContent);
   };
   renderSOS();
+  showMissionReview();
   if (game.commands) controls.querySelector(".cli").addEventListener("click",event=>{
     if (event.target.closest("button") && !wonThisVisit) recordActivity(item=>item.runs++);
   },true);

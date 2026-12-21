@@ -111,7 +111,10 @@ function archive(game) {
   function check(message) {
     $("feedback").textContent = "";
     go.onclick = () => {
-      if (message) $("feedback").textContent = message;
+      if (message) {
+        wrongChoice();
+        $("feedback").textContent = message;
+      }
       else win();
     };
   }
@@ -198,7 +201,10 @@ function archive(game) {
         if (chosen.join() === Object.keys(JSON.parse(actual)).join()) {
           display.textContent = actual;
           win();
-        } else $("feedback").textContent = tr("Check than that undefined different null and 0.");
+        } else {
+          wrongChoice();
+          $("feedback").textContent = tr("Check than that undefined different null and 0.");
+        }
       };
     }
     buttons(keys,i=>{

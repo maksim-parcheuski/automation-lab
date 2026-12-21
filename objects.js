@@ -161,7 +161,10 @@ function objects(game) {
   go.textContent = tr("Check it out");
   function check(ok,error) {
     if (ok) win();
-    else $("feedback").textContent = error;
+    else {
+      wrongChoice();
+      $("feedback").textContent = error;
+    }
   }
   if (id === "paintPet") {
     a.fur = "violet";

@@ -1,6 +1,22 @@
 .crewLinks{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px}
 .crewLinks button{font-size:14px;padding:8px 12px}
 #orders,#notice,#reviewMessage{color:var(--gold)}
+#notice:empty{display:none}
+#inbox{margin-bottom:18px}
+#inbox h2{margin-bottom:10px}
+#inbox>button{margin:4px 8px 4px 0}
+#sendReview,#bridge .primaryCrew{background:var(--mint);color:#142338;min-height:44px}
+.sendGroup{display:grid;gap:8px}
+.sendGroup:has(#sendReview[hidden]){display:none}
+#bridge #cloud details{margin:0;padding:10px 14px}
+#cloud summary,#fileExchange summary{margin:0}
+#cloud .crewLinks{margin:0}
+#cloudStatus:empty{display:none}
+#bridge .requestLabel{color:var(--gold);margin-bottom:0}
+#missionReview{display:grid;gap:8px;border-left:3px solid var(--mint);border-radius:8px;background:#232c40;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+#missionReview p,#inbox p{margin:0;white-space:pre-wrap}
+#missionReview small{color:var(--mint)}
+#fileExchange .crewLinks{margin:0}
 #cloud,#syncState{overflow-wrap:anywhere}
 #syncState{color:var(--mint)}
 .crewAvatar{width:38px;height:38px;border-radius:50%;margin-right:12px;vertical-align:middle}

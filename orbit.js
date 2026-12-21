@@ -190,6 +190,7 @@ console.log("D");`;
     go.onclick = () => {
       if (order.join("")==="ADCB") win();
       else {
+        wrongChoice();
         $("feedback").textContent = tr("Compare synchronous calls with delayed calls. Get a new order.");
         lock(false);
         go.disabled = true;
@@ -211,7 +212,10 @@ console.log("D");`;
     go.textContent = tr("Check it out");
     go.onclick = () => {
       if (calls[0]==="resolve") win();
-      else $("feedback").textContent = tr("The first was rejection. Press ↺ and change the order.");
+      else {
+        wrongChoice();
+        $("feedback").textContent = tr("The first was rejection. Press ↺ and change the order.");
+      }
     };
   } else if (game.id === "parallel") {
     function choose(parallel) {
@@ -222,7 +226,10 @@ console.log("D");`;
       for (const [index,button] of [...row.children].entries()) button.setAttribute("aria-pressed",!!index===parallel);
       go.onclick = () => {
         if (parallel) win();
-        else $("feedback").textContent = tr("Engine awaits completion of antenna inspection. Remove the wait between launches.");
+        else {
+          wrongChoice();
+          $("feedback").textContent = tr("Engine awaits completion of antenna inspection. Remove the wait between launches.");
+        }
       };
     }
     buttons([tr("Take turns"),tr("Together")],label=>choose(label===tr("Together")));
@@ -255,6 +262,7 @@ console.log("D");`;
       if (repeating) win();
       else {
         lock(false);
+        wrongChoice();
         $("feedback").textContent = tr("One call, and the countdown stopped 2.");
       }
     };

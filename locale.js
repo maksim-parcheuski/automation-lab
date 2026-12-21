@@ -1,7 +1,8 @@
 "use strict";
 
 const languageKey = "qa-evolution:language";
-let language = "uk";
+const languageViewKey = "qa-evolution:language-view";
+let language = "en";
 
 function tr(text) {
   if (language==="en" || !Object.hasOwn(translations,text)) return text;
@@ -19,6 +20,12 @@ async function canUseRussian(client,user) {
   return row?.user_id===user.id;
 }
 
+function addRussian(picker) {
+  const option = new Option("Русский","ru");
+  option.lang = "ru";
+  picker.add(option);
+}
+
 let accessRevision = 0;
 async function updateLanguageAccess(user) {
   const picker = document.getElementById("language");
@@ -33,14 +40,42 @@ async function updateLanguageAccess(user) {
     }
     if (revision!==accessRevision || cloudUser?.id!==user.id) return;
   }
-  picker.querySelector('[value="ru"]')?.remove();
-  if (allowed) {
-    picker.add(new Option(tr("Russian"),"ru"));
-    picker.value = language;
-  } else if (language==="ru") {
+  const option = picker.querySelector('[value="ru"]');
+  if (allowed && !option) addRussian(picker);
+  if (!allowed && option) {
+    const pending = picker.value==="ru";
+    option.remove();
+    if (pending) {
+      picker.value = language;
+      $("applyLanguage").hidden = true;
+    }
+  }
+  if (!allowed && language==="ru") {
     try { localStorage.removeItem(languageKey); }
     catch (error) { storageError(error); }
     location.reload();
+  }
+}
+
+function languageView() {
+  if (!$("bridge").hidden) return {panel:"bridge",captain:captainMode};
+  if (!$("course").hidden) return {panel:"course",track:$("tracks").querySelector('[aria-pressed="true"]').dataset.track};
+  if (!$("play").hidden) return {panel:"play",id:current,route:routesQA.findIndex(([, ,ids])=>ids===activeRoute?.ids),
+    assigned:activeRoute?.title===tr("Captain’s assignments")};
+  return {panel:"map"};
+}
+
+function restoreLanguageView() {
+  const saved = sessionStorage.getItem(languageViewKey);
+  if (!saved) return;
+  sessionStorage.removeItem(languageViewKey);
+  const view = JSON.parse(saved);
+  if (view.panel==="bridge" && journal) openBridge(view.captain);
+  if (view.panel==="course" && [...$("tracks").children].some(b=>b.dataset.track===view.track)) showCourse(view.track);
+  if (view.panel==="play" && byId.has(view.id) && !prerequisite(view.id)) {
+    const route = view.assigned ? [tr("Captain’s assignments"),"",assignedMissions(reply)] : routesQA[view.route];
+    if (route?.[2].length) launchRoute(route[0],route[2],view.id);
+    else openGame(view.id);
   }
 }
 
@@ -49,13 +84,13 @@ async function startLocalizedApp() {
   let startupError;
   try {
     const preferred = localStorage.getItem(languageKey);
-    if (preferred==="en") language = "en";
+    if (preferred==="uk") language = "uk";
     if (preferred==="ru" && location.protocol!=="file:") {
       cloudClient = await createCloudClient();
       const {user} = await checked(cloudClient.auth.getUser());
       if (await canUseRussian(cloudClient,user)) {
         language = "ru";
-        picker.add(new Option(tr("Russian"),"ru"));
+        addRussian(picker);
       }
     }
   } catch (error) {
@@ -76,12 +111,24 @@ async function startLocalizedApp() {
     }
   }
   picker.value = language;
-  picker.onchange = () => {
+  const apply = document.getElementById("applyLanguage");
+  picker.onchange = () => { apply.hidden = picker.value===language; };
+  apply.onclick = () => {
+    const view = languageView();
+    if ((reviewDrafts.size && !confirm(tr("Changing language will discard unsaved reviews. Continue?"))) ||
+        (view.panel==="play" && !confirm(tr("Changing language restarts this mission. Saved progress is kept. Continue?")))) {
+      picker.value = language;
+      apply.hidden = true;
+      picker.focus();
+      return;
+    }
     try {
+      sessionStorage.setItem(languageViewKey,JSON.stringify(view));
       localStorage.setItem(languageKey,picker.value);
       location.reload();
     } catch (error) {
       picker.value = language;
+      apply.hidden = true;
       storageError(error);
     }
   };
@@ -95,6 +142,8 @@ async function startLocalizedApp() {
     document.head.append(script);
   })));
   document.body.hidden = false;
+  try { restoreLanguageView(); }
+  catch (error) { storageError(error); }
   if (startupError) syncStatus(startupError.message);
 }
 

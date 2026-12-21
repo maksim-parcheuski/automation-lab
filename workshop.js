@@ -25,7 +25,7 @@ function workshop(game) {
   go.textContent = game.predict ? tr("▶ Check the forecast") : tr("Verify the decision");
   go.disabled = true;
   let selected;
-  for (const [index,text] of game.options.entries()) {
+  for (const [index,text] of shuffled(game.options.entries())) {
     const button = document.createElement("button");
     button.textContent = text;
     button.setAttribute("aria-pressed",false);
@@ -50,6 +50,7 @@ function workshop(game) {
         if (outcome.error) throw new Error(outcome.error);
         result.textContent = `${tr("The result")}: ${describeValue(outcome.value)}`;
         if (!matchesExpected(outcome.value,game.options[selected])) {
+          wrongChoice();
           $("feedback").textContent = game.hint;
           return;
         }
@@ -64,6 +65,7 @@ function workshop(game) {
         }
       }
     } else if (selected !== game.answer) {
+      wrongChoice();
       result.textContent = game.misses[selected];
       $("feedback").textContent = tr("Try another one.");
       return;

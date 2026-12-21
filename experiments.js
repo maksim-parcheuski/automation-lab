@@ -171,7 +171,10 @@ function experiment(mode) {
     $("feedback").textContent = "";
     const error = evaluate(...values);
     go.onclick = () => {
-      if (error) $("feedback").textContent = error;
+      if (error) {
+        wrongChoice();
+        $("feedback").textContent = error;
+      }
       else win();
     };
   }
@@ -226,6 +229,7 @@ function machine(mode) {
     }
     const verdict = n => `${n} · ${n === expected ? tr("✓ passed") : tr("✗ fell")}`;
     output.textContent = `${tr("Correct")}: ${verdict(target)}\n${tr("Broken")}: ${verdict(actual)}`;
+    if (target !== expected || actual === expected) wrongChoice();
     if (target !== expected) $("feedback").textContent = tr("Test rejects correct answer. Check the expected number.");
     else if (actual === expected) $("feedback").textContent = tr("Both cars passed the test. Choose an entrance that distinguishes them.");
     else win();

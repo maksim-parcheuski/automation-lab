@@ -23,6 +23,61 @@ const course = vm.runInContext(`({lessons,worlds,topics,skills,badges,byId,prere
   availableSignals,reachableMission,checkPacket,newPacket,newEntry,reportFor,requireNewer,
   reportChanges,flightStats,radarCases,radarCode,scanVersions,routesQA,assignRoute,assignedMissions,nextRouteMission})`,context);
 
+test("each world has a three-question check with runnable JS examples and varying answers",async()=>{
+  const {checkQuestions,checkDue} = vm.runInContext("({checkQuestions,checkDue})",context);
+  for (const world of course.worlds) {
+    const id = world.ids.at(-1);
+    assert.equal(checkDue(id),true,id);
+    const questions = checkQuestions(id,10,9);
+    assert.equal(questions.length,3);
+    assert.notDeepEqual(questions.map(q=>q[2]),checkQuestions(id,39,3).map(q=>q[2]));
+    for (const [prompt,code,expected] of questions) {
+      assert.ok(prompt && code && Number.isSafeInteger(expected) && expected>=0,id);
+      if (code.includes("return ")) {
+        assert.equal(await vm.runInNewContext(`(async()=>{${code}})()`),expected,code);
+      }
+    }
+  }
+});
+
+test("a wrong choice survives export and a retry cannot erase the first score",()=>{
+  const {checkDue,emptyCheck,gradeCheck} = vm.runInContext("({checkDue,emptyCheck,gradeCheck})",context);
+  const log = {...course.newPacket("report","00000000-0000-4000-a000-000000000001"),name:""};
+  const item = course.newEntry();
+  log.entries.intro = item;
+  assert.equal(checkDue("intro",item),false);
+  item.check = {...emptyCheck(),mistakes:1};
+  const report = course.checkPacket(JSON.parse(JSON.stringify(course.reportFor(log,false))),"report");
+  assert.equal(checkDue("intro",report.entries.intro),true);
+  item.check = gradeCheck(item.check,0,2);
+  assert.equal(checkDue("intro",item),true);
+  item.check = gradeCheck(item.check,0,3);
+  assert.equal(checkDue("intro",item),false);
+  assert.equal(item.check.first,2);
+  assert.equal(item.check.attempts,2);
+  assert.equal(item.check.mistakes,1);
+  item.check.last = 4;
+  assert.throws(()=>course.checkPacket(log,"report"));
+});
+
+test("past stars survive; each captain request requires its own passing score",()=>{
+  const {checkDue,gradeCheck} = vm.runInContext("({checkDue,gradeCheck})",context);
+  const item = {...course.newEntry(),passed:1};
+  assert.equal(checkDue("loop",item),false);
+  const plan = course.newPacket("reply","00000000-0000-4000-a000-000000000001");
+  plan.entries.loop = {assigned:false,status:"pending",comment:"",request:12};
+  const review = course.checkPacket(plan,"reply").entries.loop;
+  assert.equal(checkDue("loop",item,review),true);
+  item.check = gradeCheck(undefined,12,3);
+  assert.equal(checkDue("loop",item,review),false);
+  review.request++;
+  assert.equal(checkDue("loop",item,review),true);
+  item.check = gradeCheck(item.check,13,2);
+  assert.equal(checkDue("loop",item,review),true);
+  review.request = "invalid";
+  assert.throws(()=>course.checkPacket(plan,"reply"));
+});
+
 test("only the owner's GitHub provider identity grants administrative access",()=>{
   const owner = vm.runInContext("isLanguageOwner",context);
   assert.equal(owner(null),false);
@@ -62,14 +117,15 @@ test("every English UI and lesson string has both translations",()=>{
 
 test("localized courses keep the same mission IDs, code and test inputs",()=>{
   const snapshot = "JSON.stringify(lessons.map(g=>[g.id,g.starter,g.tests]))";
-  for (const lang of ["en","ru"]) {
+  assert.equal(course.lessons[0].title,"Collect the star");
+  for (const lang of ["uk","ru"]) {
     const localized = vm.createContext({structuredClone,localStorage:context.localStorage});
     for (const file of scripts) {
       if (file!=="lab.js") vm.runInContext(read(file),localized,{filename:file});
       if (file==="locale.js") vm.runInContext(`language="${lang}"`,localized);
     }
     assert.equal(vm.runInContext(snapshot,localized),vm.runInContext(snapshot,context));
-    assert.equal(vm.runInContext("lessons[0].title",localized),lang==="en" ? "Collect the star" : "Забери звезду");
+    assert.equal(vm.runInContext("lessons[0].title",localized),lang==="uk" ? "Забери зірку" : "Забери звезду");
   }
 });
 
@@ -160,8 +216,60 @@ test("crew notifications announce new SOS and wins only once, not historical win
   const news = course.reportChanges(first,next);
   assert.equal(news.length,2);
   assert.match(news[0],/SOS/);
-  assert.match(news[1],/Пройдено/);
+  assert.match(news[1],/Completed/);
   assert.equal(course.reportChanges(next,next).length,0);
+});
+
+test("only a reply to the current SOS counts, not a previous comment or another run",()=>{
+  const answered = vm.runInContext("answeredSOS",context);
+  const log = course.newPacket("report","00000000-0000-4000-a000-000000000001");
+  const question = {...course.newEntry(),sos:true,sosAt:10,note:"Why?"};
+  log.entries.step = question;
+  const sent = course.reportFor(log,false);
+  const review = {comment:"Try step 2",answeredSOS:10};
+  assert.equal(answered(sent.entries.step,review),true);
+  question.last = 20;
+  assert.equal(course.reportChanges(sent,log).length,0);
+  question.note = "What next?";
+  question.sosAt = 21;
+  assert.equal(course.reportChanges(sent,log).length,1);
+  assert.equal(answered(question,review),false);
+  assert.equal(answered({...question,sos:false},{...review,answeredSOS:21}),false);
+  assert.equal(answered({...question,sosAt:undefined},{comment:"old reply"}),false);
+});
+
+test("SOS queue puts the oldest unanswered question first across learners",()=>{
+  const queue = vm.runInContext("pendingRequests",context);
+  const members = [
+    {report:{pilot:"one",entries:{step:{sos:true,sosAt:30},route:{sos:true,sosAt:10}}},
+      reply:{entries:{route:{comment:"answered",answeredSOS:10}}}},
+    {report:{pilot:"two",entries:{step:{sos:true,last:20},route:{sos:false,last:5}}},
+      reply:{entries:{}}}
+  ];
+  assert.deepEqual(Array.from(queue(members),r=>`${r.pilot}:${r.id}`),["two:step","one:step"]);
+});
+
+test("send uses the saved packet's pilot and refuses local-only reports and failed uploads",async()=>{
+  const send = vm.runInContext(`async (client,packet)=>{
+    cloudUser={id:"captain"};
+    cloudCrew.set("linked",0);
+    cloudClient=client;
+    reviewing="other";
+    try { await sendReview(packet); return cloudCrew.get("linked"); }
+    finally { cloudCrew.clear(); cloudUser=cloudClient=reviewing=undefined; }
+  }`,context);
+  const calls = [];
+  const client = {from:table=>({upsert:row=>{calls.push([table,row]);return {error:null};}})};
+  const packet = {pilot:"linked",updated:10,entries:{}};
+  await assert.rejects(send(client,{...packet,pilot:"other"}));
+  await assert.rejects(send(client,{...packet,updated:0}));
+  assert.equal(calls.length,0);
+  assert.equal(await send(client,packet),packet.updated);
+  assert.equal(calls[0][0],"qa_replies");
+  assert.equal(calls[0][1].pilot,"linked");
+  assert.equal(calls[0][1].captain,"captain");
+  assert.equal(calls[0][1].packet,packet);
+  await assert.rejects(send({from:()=>({upsert:()=>({error:new Error("offline")})})},packet),/offline/);
 });
 
 test("auto-save updates only the existing consented report and never includes solutions",async()=>{
@@ -179,7 +287,7 @@ test("auto-save updates only the existing consented report and never includes so
     try { await sendProgress("mentor",false,true); }
     finally { cloudUser=cloudClient=journal=undefined; }
   }`,context);
-  await assert.rejects(send({from:()=>request}),/Доступ відкликано/);
+  await assert.rejects(send({from:()=>request}),/Access withdrawn/);
   assert.equal(calls[0].packet.github,"qa-pilot");
   assert.equal(calls[0].packet.entries.step.code,undefined);
   assert.deepEqual(calls.slice(1),[["owner","owner"],["pilot","pilot"],["captain","mentor"]]);
@@ -200,13 +308,13 @@ test("imports reject invalid statistics, skipped prerequisites and stale version
   const report = course.newPacket("report","00000000-0000-4000-a000-000000000002");
   report.name = "Марс";
   report.entries.double = {...course.newEntry(),passed:10};
-  assert.throws(()=>course.checkPacket(report,"report"),/обов’язкові/);
+  assert.throws(()=>course.checkPacket(report,"report"),/Required missions/);
   report.entries = {step:{...course.newEntry(),runs:-1}};
-  assert.throws(()=>course.checkPacket(report,"report"),/Некоректний запис/);
-  assert.throws(()=>course.requireNewer(report,{updated:1}),/новіша/);
+  assert.throws(()=>course.checkPacket(report,"report"),/Incorrect recording/);
+  assert.throws(()=>course.requireNewer(report,{updated:1}),/more recent version/);
   const reply = course.newPacket("reply",report.pilot);
   reply.entries.step = {assigned:true,status:"invented",comment:""};
-  assert.throws(()=>course.checkPacket(reply,"reply"),/Некоректний запис/);
+  assert.throws(()=>course.checkPacket(reply,"reply"),/Incorrect recording/);
 });
 
 test("galaxy signals and locked destinations respect the entire prerequisite chain",()=>{
@@ -320,7 +428,7 @@ test("one rejected call or mutated input does not hide the remaining checks",asy
     ports:[{postMessage(data){response=data;}}]
   });
   assert.match(response.results[0].error,/missing/);
-  assert.match(response.results[1].error,/Вхідні дані/);
+  assert.match(response.results[1].error,/The input changed/);
   assert.equal(response.results[2].value.id,2);
 });
 

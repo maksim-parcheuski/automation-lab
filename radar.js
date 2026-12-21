@@ -199,7 +199,10 @@ function bugRadar(game) {
     });
     $("trace").textContent = `${tr("Found")}: ${hits.filter(Boolean).length} / ${hits.length}`;
     if (hits.every(Boolean)) win();
-    else $("feedback").textContent = tr("There are undetected defects. Remove the signal and try another one.");
+    else {
+      wrongChoice();
+      $("feedback").textContent = tr("There are undetected defects. Remove the signal and try another one.");
+    }
   };
   update();
 }

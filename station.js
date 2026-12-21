@@ -126,7 +126,10 @@ function signalPanel(game) {
     });
     $("trace").textContent = `${tr("Coincided")}: ${game.inputs.length-wrong.length} / ${game.inputs.length}`;
     go.onclick = () => {
-      if (wrong.length) $("feedback").textContent = `${tr("Look at the line")} №${wrong[0]}. ${tr("Try another operator")}.`;
+      if (wrong.length) {
+        wrongChoice();
+        $("feedback").textContent = `${tr("Look at the line")} №${wrong[0]}. ${tr("Try another operator")}.`;
+      }
       else win();
     };
   }
