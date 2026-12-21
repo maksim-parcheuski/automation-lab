@@ -1,8 +1,8 @@
 "use strict";
 
 // Public project settings only. Empty values keep the application fully offline.
-const supabaseUrl = "";
-const publishableKey = "";
+const supabaseUrl = "https://cnzzikzkwicqobjsrxsz.supabase.co";
+const publishableKey = "sb_publishable_x3wvaLGlZ4lbfMgVVvsm-g_l-1ti0HY";
 let cloudClient, cloudUser;
 const cloudCrew = new Set();
 
@@ -52,7 +52,7 @@ async function checked(query) {
 function renderCloud() {
   const el = $("cloud");
   el.replaceChildren();
-  if (!supabaseUrl && !publishableKey) {
+  if (location.protocol==="file:" || (!supabaseUrl && !publishableKey)) {
     el.append(node("small","Локальный режим · Обмен через JSON. Облако не подключено."));
     return;
   }

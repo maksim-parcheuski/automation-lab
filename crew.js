@@ -342,7 +342,7 @@ function initCrew() {
   $("lessonHint").addEventListener("toggle",()=>{
     if ($("lessonHint").open && !$("play").hidden) recordActivity(item=>item.hints++);
   });
-  if (supabaseUrl && publishableKey) {
+  if (location.protocol!=="file:" && supabaseUrl && publishableKey) {
     connectCloud().then(()=>{
       if (cloudUser && !$("bridge").hidden) renderCloud();
     }).catch(error=>storageError(error));

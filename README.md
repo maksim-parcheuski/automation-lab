@@ -18,7 +18,9 @@
 
 Для перехода на Actions с правом `workflow` перенесите [пример](./.github/pages.yml.example) в `.github/workflows/pages.yml` и выберите GitHub Actions в настройках Pages. Для облачной версии используйте отдельный доверенный origin: приложения на разных путях одного домена делят localStorage.
 
-## Supabase и GitHub OAuth (необязательно)
+## Supabase и GitHub OAuth
+
+На основном сайте подключён проект QA Evolution. При открытии через `file:` работает только локальный режим. Для собственной копии сайта замените публичные настройки в [cloud.js](./cloud.js) на свои или оставьте обе строки пустыми. Следующие шаги настройки нужны только для нового проекта.
 
 1. В новом проекте Supabase один раз выполните [supabase.sql](./supabase.sql) через SQL Editor. Таблицы закрыты для анонимных запросов. Владелец отправляет и удаляет свой отчёт; читать его может также выбранный капитан. Писать ответ может только этот капитан.
 2. Настройте [провайдера GitHub](https://supabase.com/docs/guides/auth/social-login/auth-github). Callback в GitHub OAuth App — адрес из Supabase (`https://<project-ref>.supabase.co/auth/v1/callback`). Client ID и Client Secret указываются в Supabase, **не в репозитории**.
