@@ -1,0 +1,34 @@
+.crewLinks{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px}
+.crewLinks button{font-size:14px;padding:8px 12px}
+#orders,#notice,#reviewMessage{color:var(--gold)}
+#bridge{max-width:900px;margin:auto}
+#bridgeTitle:focus{outline:none}
+#bridge .console,#roster,#bridge details{display:grid;gap:12px;min-width:0}
+#bridge .console,#bridge details{padding:18px;background:#1c1c30;margin:10px 0;border-radius:16px;border:1px solid var(--edge);grid-template-columns:minmax(0,1fr)}
+#bridge p,#bridge small,#logNote small{white-space:pre-wrap;color:var(--soft);overflow-wrap:anywhere}
+#bridge button,#bridge input,#bridge select{max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#bridge input:not([type=checkbox]),#bridge textarea,#logNote textarea{padding:12px;background:#101022;border:1px solid var(--edge);border-radius:10px;color:white;font:inherit}
+#logNote textarea,#bridge textarea{display:block;margin:10px 0;resize:vertical;min-height:90px;width:100%}
+#roster button{text-align:left;line-height:1.7}
+.crewRadar{display:flex;align-items:center;gap:18px}
+.crewRadar b{font-size:21px}
+.crewRadar p{margin:4px 0}
+#radar{flex:none;width:82px;aspect-ratio:1;border-radius:50%;border:1px solid #7befd678;
+  background:radial-gradient(circle at 33% 30%,var(--gold) 2px,transparent 3px),radial-gradient(circle at 71% 60%,var(--mint) 2px,transparent 3px),
+    repeating-radial-gradient(circle,#8cf3cc44 0 1px,transparent 2px 12px),conic-gradient(from 40deg,#8cf3cc99,transparent 28%),#122537;
+  box-shadow:0 0 28px #8cf3cc1f;animation:spinOrbit 25s linear infinite}
+#bridge #loadCrew,#bridge #downloadLog{background:var(--mint);color:#142338}
+#crewSummary{display:flex;flex-wrap:wrap;gap:8px}
+#crewSummary:empty{display:none}
+#crewSummary b{flex-basis:100%}
+#crewSummary button{font-size:13px;padding:8px 12px;color:var(--gold)}
+.fleetLine{display:flex;gap:4px;margin-top:10px}
+.fleetLine i{flex:1;height:7px;border-radius:3px;background:linear-gradient(to right,var(--mint) var(--approved),#ab97ff var(--approved) var(--done),#191929 var(--done))}
+.reviewProgress{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;margin:18px 0}
+.reviewProgress label{padding:12px;background:#25263e;border-radius:14px;font-size:14px}
+.reviewProgress progress{width:100%;display:block;accent-color:var(--mint)}
+@media(max-width:480px){#radar{width:52px}#bridge .console,#bridge details{padding:12px}.crewRadar{gap:10px}}
+#roster [aria-pressed=true],#bridge button:hover{color:var(--mint);border-color:var(--mint)}
+.crewGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;padding:12px 0;font-size:14px}
+.crewGrid progress{width:100%;display:block;accent-color:var(--mint)}
+#bridge pre{max-height:300px;overflow:auto}

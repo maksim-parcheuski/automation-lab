@@ -1,0 +1,169 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const read = file => fs.readFileSync(path.join(__dirname,file),"utf8");
+const scripts = [...read("index.html").matchAll(/<script defer src="([^"]+)"/g)].map(match=>match[1]);
+const storage = new Map();
+const context = vm.createContext({
+  structuredClone,
+  localStorage: {
+    getItem:key=>storage.get(key) ?? null,
+    setItem:(key,value)=>storage.set(key,value)
+  }
+});
+for (const file of scripts) {
+  const script = new vm.Script(read(file),{filename:file});
+  if (file !== "lab.js") script.runInContext(context);
+}
+const course = vm.runInContext(`({lessons,worlds,topics,skills,badges,byId,prerequisite,complete,
+  cleared,done,resumeLesson,lastKey,legacyProgress,matchesExpected,runChecks,gitState,gitStep,
+  availableSignals,reachableMission,checkPacket,newPacket,newEntry,reportFor,requireNewer})`,context);
+
+test("reports leave successful code private unless explicitly included",()=>{
+  const log = course.newPacket("report","00000000-0000-4000-a000-000000000001");
+  log.name = "Луна";
+  log.entries.step = {...course.newEntry(),note:"Вопрос",sos:true,passed:10,code:"up();"};
+  const shared = course.checkPacket(course.reportFor(log,false),"report");
+  assert.equal(shared.entries.step.sos,true);
+  assert.equal(shared.entries.step.note,"Вопрос");
+  assert.ok(!Object.hasOwn(shared.entries.step,"code"));
+  assert.equal(course.reportFor(log,true).entries.step.code,"up();");
+});
+
+test("imports reject invalid statistics, skipped prerequisites and stale versions",()=>{
+  const report = course.newPacket("report","00000000-0000-4000-a000-000000000002");
+  report.name = "Марс";
+  report.entries.double = {...course.newEntry(),passed:10};
+  assert.throws(()=>course.checkPacket(report,"report"),/обязательные/);
+  report.entries = {step:{...course.newEntry(),runs:-1}};
+  assert.throws(()=>course.checkPacket(report,"report"),/Некорректная/);
+  assert.throws(()=>course.requireNewer(report,{updated:1}),/свежая/);
+  const reply = course.newPacket("reply",report.pilot);
+  reply.entries.step = {assigned:true,status:"invented",comment:""};
+  assert.throws(()=>course.checkPacket(reply,"reply"),/Некорректная/);
+});
+
+test("galaxy signals and locked destinations respect the entire prerequisite chain",()=>{
+  const {availableSignals,reachableMission,cleared} = course;
+  assert.equal(reachableMission("double"),"color");
+  assert.ok(!availableSignals().includes("probe"));
+  cleared.add("color");
+  try {
+    assert.equal(reachableMission("double"),"charge");
+    assert.ok(availableSignals().includes("probe"));
+    assert.ok(!availableSignals().includes("color"));
+  } finally { cleared.delete("color"); }
+});
+
+test("commits capture staged content, not newer edits",()=>{
+  const state = course.gitState("git-snapshot");
+  const run = cmd=>course.gitStep("git-snapshot",state,cmd);
+  run('commit -m "Fix count"');
+  assert.equal(state.head["test.js"],2);
+  assert.equal(state.passed,false);
+  assert.match(run("diff"),/\+ checkCount\(3\)/);
+  run("add test.js");
+  run('commit -m "Fix count"');
+  assert.equal(state.head["test.js"],3);
+  assert.equal(state.passed,true);
+});
+
+test("publishing requires a reviewed test-only commit and preserves local notes",()=>{
+  const state = course.gitState("git-publish");
+  const run = cmd=>course.gitStep("git-publish",state,cmd);
+  run("switch -c qa/cart");
+  run("add test.js");
+  run("diff --staged");
+  run("add .");
+  run('commit -m "Fix count"');
+  run("push -u origin qa/cart");
+  assert.equal(state.published,false);
+  run("restore --staged notes.txt");
+  assert.doesNotMatch(run("diff --staged"),/notes/);
+  run('commit -m "Fix count"');
+  assert.equal(state.passed,false);
+  run("push -u origin qa/cart");
+  assert.equal(state.passed,true);
+  assert.equal(state.head["notes.txt"],1);
+  assert.equal(state.files["notes.txt"],2);
+});
+
+test("each topic links to practice and every lesson has a unique home and skill",()=>{
+  const {lessons,worlds,topics,skills,byId,badges} = course;
+  assert.equal(new Set(topics.map(t=>t.slug)).size,94);
+  assert.equal(byId.size,lessons.length);
+  for (const topic of topics) {
+    assert.ok(topic.ids.length,topic.slug);
+    for (const id of topic.ids) assert.ok(byId.has(id),`${topic.slug} → ${id}`);
+  }
+  for (const [id] of badges) assert.ok(byId.has(id),id);
+  for (const [skill,ids] of skills) {
+    for (const id of ids) assert.ok(byId.has(id),`${skill} → ${id}`);
+  }
+  for (const lesson of lessons) {
+    assert.equal(worlds.flatMap(w=>w.ids).filter(id=>id===lesson.id).length,1,lesson.id);
+    assert.ok(skills.some(([,ids])=>ids.includes(lesson.id)),lesson.id);
+  }
+});
+
+test("prerequisites unlock a reachable path and resuming advances within a world",()=>{
+  const {prerequisite,complete,worlds,cleared,lessons,done,lastKey,resumeLesson} = course;
+  assert.equal(prerequisite("probe"),"color");
+  storage.set(lastKey,"paintPet");
+  assert.equal(resumeLesson(),"paintPet");
+  complete("paintPet");
+  assert.equal(resumeLesson(),"petKey");
+  while (cleared.size < lessons.length) {
+    const available = worlds.flatMap(w=>w.ids).filter(id=>!done(id) && !prerequisite(id));
+    assert.ok(available.length,"unreachable lessons");
+    available.forEach(complete);
+  }
+  assert.equal(resumeLesson(),undefined);
+});
+
+test("old saves keep the original IDs even when new worlds are added",()=>{
+  storage.set("qa-evolution:lab:v1","6");
+  assert.deepEqual([...course.legacyProgress()],["step","route","loop","color","probe","test"]);
+  storage.set("qa-evolution:lab:v2",JSON.stringify({robot:2,bonus:2}));
+  assert.deepEqual([...course.legacyProgress()],["step","route","color","probe"]);
+  storage.set("qa-evolution:lab:v3",JSON.stringify({robot:1,sandbox:2,box:2}));
+  assert.deepEqual([...course.legacyProgress()],["step","color","charge","probe","test"]);
+});
+
+test("nested results ignore key order but distinguish missing values, types and sparse arrays",()=>{
+  const match = course.matchesExpected;
+  assert.ok(match({b:2,a:[{x:3}]},{a:[{x:3}],b:2}));
+  assert.ok(!match({a:[{x:"3"}]},{a:[{x:3}]}));
+  assert.ok(!match({a:1,b:2},{a:1}));
+  assert.ok(!match(Array(1),[undefined]));
+});
+
+test("one rejected call or mutated input does not hide the remaining checks",async()=>{
+  context.self = {postMessage(){}};
+  course.runChecks();
+  let response;
+  await context.self.onmessage({
+    data:{
+      fn:"check",immutable:true,inputs:[{id:0},{id:1},{id:2}],
+      source:`async function check(obj) {
+        if (!obj.id) throw new Error("missing");
+        if (obj.id===1) obj.id++;
+        return {id:obj.id};
+      }`
+    },
+    ports:[{postMessage(data){response=data;}}]
+  });
+  assert.match(response.results[0].error,/missing/);
+  assert.match(response.results[1].error,/исходные данные/);
+  assert.equal(response.results[2].value.id,2);
+});
+
+test("every prediction has exactly one matching answer when executed",async()=>{
+  for (const lesson of course.lessons.filter(l=>l.predict)) {
+    const result = await vm.runInNewContext(`(async()=>{"use strict";${lesson.sample}})()`,{});
+    assert.equal(lesson.options.filter(option=>option===result).length,1,lesson.id);
+  }
+});

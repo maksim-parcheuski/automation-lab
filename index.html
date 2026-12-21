@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QA Evolution · Игровая лаборатория</title>
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="course.css">
+  <link rel="stylesheet" href="galaxy.css">
+  <link rel="stylesheet" href="crew.css">
+  <script defer src="lessons.js"></script>
+  <script defer src="objects.js"></script>
+  <script defer src="factory.js"></script>
+  <script defer src="archive.js"></script>
+  <script defer src="orbit.js"></script>
+  <script defer src="workshop.js"></script>
+  <script defer src="foundations.js"></script>
+  <script defer src="functions.js"></script>
+  <script defer src="blueprints.js"></script>
+  <script defer src="advanced.js"></script>
+  <script defer src="git-lab.js"></script>
+  <script defer src="browser-lab.js"></script>
+  <script defer src="curriculum.js"></script>
+  <script defer src="robot.js"></script>
+  <script defer src="experiments.js"></script>
+  <script defer src="station.js"></script>
+  <script defer src="editor.js"></script>
+  <script defer src="progress.js"></script>
+  <script defer src="galaxy.js"></script>
+  <script defer src="journal.js"></script>
+  <script defer src="crew.js"></script>
+  <script defer src="cloud.js"></script>
+  <script defer src="lab.js"></script>
+</head>
+<body>
+  <header>
+    <strong><span class="mark">»</span> QA Evolution</strong>
+    <div><span id="score"></span><button id="sound" aria-pressed="false">Звук: выкл</button></div>
+  </header>
+  <main>
+    <section id="map" aria-labelledby="mapTitle">
+      <div class="atlasHeading">
+        <h1 id="mapTitle" tabindex="-1">Карта миров</h1>
+        <div id="viewMode" role="group" aria-label="Вид карты">
+          <button id="spaceView" aria-pressed="true">✧ Вселенная</button>
+          <button id="listView" aria-pressed="false">☷ Список</button>
+        </div>
+      </div>
+      <div class="crewLinks">
+        <button id="journalLink">Бортовой журнал</button>
+        <button id="captainLink">Кабинет капитана</button>
+        <span id="orders"></span>
+      </div>
+      <div class="mapActions">
+        <button id="resume" hidden></button>
+        <button id="signal">✦ Сигнал из космоса</button>
+        <button id="courseLink">Программа обучения</button>
+        <button id="gitLink">Git</button>
+        <button id="browserLink">Браузер и Playwright</button>
+        <a href="#profile">Навыки и достижения ↓</a>
+      </div>
+      <div id="galaxy">
+        <canvas id="stardust" aria-hidden="true"></canvas>
+        <svg id="routes" aria-hidden="true"></svg>
+        <div id="planets"></div>
+        <div id="ship" aria-hidden="true"></div>
+        <div id="telemetry">
+          <div role="status"><b id="destination"></b><span id="brief"></span></div>
+          <button id="launch"></button>
+        </div>
+      </div>
+      <div id="worlds" hidden></div>
+      <details id="hangar">
+        <summary>Ангар · Настроить ракету</summary>
+        <p>Выбери корпус. Новые цвета открываются за пройденные задания, звёзды не расходуются.</p>
+        <div id="paints"></div>
+      </details>
+      <div class="profile" id="profile">
+        <section><h2>Навыки</h2><p>Пройденные задания по каждой теме</p><div id="skills"></div></section>
+        <section><h2>Достижения <span id="earned"></span></h2><div id="badges"></div></section>
+      </div>
+    </section>
+    <section id="bridge" hidden aria-labelledby="bridgeTitle">
+      <button id="bridgeBack">← Карта миров</button>
+      <button id="switchRole"></button>
+      <h1 id="bridgeTitle" tabindex="-1"></h1>
+      <div id="cloud"></div>
+      <p id="notice" role="status"></p>
+      <div id="pilot">
+        <div class="console">
+          <label>Позывной <input id="alias" maxlength="40" placeholder="Космонавт"></label>
+          <label><input type="checkbox" id="includeCode"> Приложить последние успешные решения из редактора</label>
+          <small>В отчёт входят позывной, прогресс, объяснения, SOS и статистика. Проверь содержимое перед передачей.</small>
+          <div class="crewLinks">
+            <button id="downloadLog">Скачать отчёт JSON</button>
+            <button id="readReply">Принять ответ капитана</button>
+            <button id="restoreLog">Восстановить прогресс</button>
+          </div>
+        </div>
+        <div id="inbox"></div>
+        <div id="myStats"></div>
+      </div>
+      <div id="captain" hidden>
+        <div class="console">
+          <div class="crewRadar">
+            <div id="radar" aria-hidden="true"></div>
+            <div><b>Экипаж</b>
+              <p>Загрузи отчёты учеников. Они останутся в этом браузере отдельно от твоего прогресса.</p>
+            </div>
+          </div>
+          <button id="loadCrew">Добавить отчёты JSON</button>
+          <div id="crewSummary"></div>
+          <label id="sosFilter" hidden><input type="checkbox" id="onlySOS"> Только запросы SOS</label>
+          <div id="roster"></div>
+        </div>
+        <div id="review"></div>
+      </div>
+      <input type="file" hidden id="crewFiles" accept=".json,application/json">
+    </section>
+    <section id="course" hidden aria-labelledby="courseTitle">
+      <button id="home">← Карта миров</button>
+      <h1 id="courseTitle" tabindex="-1">Программа обучения</h1>
+      <div class="mapActions" id="tracks">
+        <button data-track="js">JavaScript Core</button>
+        <button data-track="git">Git</button>
+        <button data-track="browser">Браузер и Playwright</button>
+      </div>
+      <p id="coverage"></p>
+      <div id="trackLessons"></div>
+      <div class="filters">
+        <input id="search" type="search" aria-label="Поиск тем" placeholder="Тема или ключевое слово">
+        <select id="depth" aria-label="Сложность">
+          <option value="">Все уровни</option><option>Core</option><option>Advanced</option><option>Expert</option>
+        </select>
+        <select id="status" aria-label="Практика">
+          <option value="">Все темы</option><option>Не завершено</option><option>Пройдено</option>
+        </select>
+        <select id="format" aria-label="Формат задания">
+          <option value="">Все форматы</option><option>Эксперимент</option><option>Код</option><option>Прогноз</option><option>Разбор</option>
+        </select>
+      </div>
+      <div id="sections"></div>
+    </section>
+    <div id="play" hidden>
+    <button id="back">← Карта миров</button>
+    <button id="toCourse">Программа</button>
+    <nav aria-label="Мини-игры"></nav>
+    <section class="panel">
+      <div class="visual">
+        <div class="caption"><span id="world"></span><span id="level"></span></div>
+        <div id="scene"></div>
+        <div id="trace" aria-live="polite"></div>
+      </div>
+      <div class="task">
+        <h1 id="title"></h1>
+        <p id="intro"></p>
+        <div id="controls"></div>
+        <div id="feedback" role="status"></div>
+        <div class="actions">
+          <button id="reset" title="Начать заново" aria-label="Начать заново">↺</button>
+          <button id="go"></button>
+        </div>
+        <details id="lessonHint"><summary>Подсказка</summary><p id="hint"></p></details>
+        <details id="learn"><summary>Разобраться глубже</summary><div id="resources"></div></details>
+        <details id="logNote">
+          <summary>Запись в журнал · SOS</summary>
+          <label><input id="sos" type="checkbox"> Хочу разобрать с капитаном</label>
+          <textarea id="reflection" maxlength="1200" placeholder="Как работает решение или где возник вопрос?" aria-label="Объяснение или вопрос"></textarea>
+          <small>Сохраняется здесь. Передай новый отчёт через бортовой журнал.</small>
+        </details>
+      </div>
+    </section>
+    </div>
+    <footer>Игровая лаборатория <span id="storage">Прогресс сохраняется в этом браузере</span></footer>
+  </main>
+</body>
+</html>

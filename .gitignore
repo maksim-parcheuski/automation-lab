@@ -1,0 +1,5 @@
+qa-report-*.json
+qa-reply-*.json
+.env
+.env.*
+.DS_Store

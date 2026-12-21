@@ -1,0 +1,190 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const scene = $("scene");
+const controls = $("controls");
+const go = $("go");
+let current, audio;
+const engines = {
+  robot, studio, station, objects, factory, archive, orbit, workshop,
+  machine: game => machine(game.mode),
+  sandbox: game => game.mode === "orbs" ? orbs() : experiment(game.mode)
+};
+$("sound").onclick = () => {
+  if (!window.AudioContext) {
+    $("sound").textContent = "Звук недоступен";
+    return;
+  }
+  audio ??= new AudioContext();
+  const enabled = $("sound").getAttribute("aria-pressed") !== "true";
+  $("sound").setAttribute("aria-pressed", enabled);
+  $("sound").textContent = enabled ? "Звук: вкл" : "Звук: выкл";
+  tone(520);
+};
+function tone(frequency) {
+  if (!audio || $("sound").getAttribute("aria-pressed") !== "true") return;
+  const oscillator = audio.createOscillator();
+  const gain = audio.createGain();
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(.06, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .18);
+  oscillator.connect(gain).connect(audio.destination);
+  oscillator.start();
+  oscillator.stop(audio.currentTime + .2);
+}
+
+function updateScore() {
+  $("score").textContent = `★ ${cleared.size}/${lessons.length}`;
+}
+
+function showMap() {
+  cancelRun();
+  $("bridge").hidden = true;
+  updateOrders();
+  $("course").hidden = true;
+  scene.replaceChildren();
+  $("play").hidden = true;
+  $("map").hidden = false;
+  updateScore();
+  const resume = resumeLesson();
+  $("resume").hidden = !resume;
+  if (resume) {
+    $("resume").textContent = `Продолжить · ${worldAt(resume).title} / ${byId.get(resume).name} →`;
+    $("resume").onclick = () => flyTo(resume);
+  }
+  const art = {robot:bot, sandbox:'<span class="paint"></span>', machine:'<span class="mystery">?</span>',
+    studio:'<span class="studio">{ }</span>', station:'<span class="antenna">◉</span>'};
+  $("worlds").replaceChildren();
+  worlds.forEach(({title,ids,description,engine,icon}) => {
+    const card = document.createElement("button");
+    const count = ids.filter(done).length;
+    const full = count === ids.length;
+    const next = ids.find(id => !done(id)) ?? ids[0];
+    const required = prerequisite(next);
+    card.disabled = !!required;
+    const action = required ? `Сначала «${byId.get(required).name}» · ${worldAt(required).title}` :
+      full ? "✓ Пройдено · Повторить" : count ? `Продолжить · ${byId.get(next).name}` : "Начать";
+    const track = worldAt(next).track ?? engine;
+    card.innerHTML = `<span class="sky ${track}-sky" aria-hidden="true">${art[engine] ?? `<span class="worldIcon">${icon}</span>`}</span>
+      <span class="worldTitle">${title}<small>★ ${count}/${ids.length}</small></span>
+      <span class="desc">${description}</span>
+      <span class="dots" aria-hidden="true">${ids.map(id =>
+        `<i class="${done(id) ? "filled" : ""}"></i>`).join("")}</span>
+      <span class="enter">${action}${card.disabled ? "" : " →"}</span>`;
+    card.onclick = () => flyTo(next);
+    $("worlds").append(card);
+  });
+  chartGalaxy();
+  $("skills").replaceChildren();
+  for (const [title,indices] of skills) {
+    const row = document.createElement("details");
+    const count = indices.filter(done).length;
+    row.innerHTML = `<summary>${title}<span>${count}/${indices.length}</span>
+      <progress aria-label="${title}" value="${count}" max="${indices.length}"></progress></summary>`;
+    for (const i of indices) {
+      row.append(lessonLink(i));
+    }
+    $("skills").append(row);
+  }
+  $("earned").textContent = `${badges.filter(([i]) => done(i)).length}/${badges.length}`;
+  $("badges").innerHTML = badges.map(([i,icon,title,task]) =>
+    `<div class="badge ${done(i) ? "won" : ""}"><b aria-hidden="true">${icon}</b>
+    <div>${title}${done(i) ? " · Получено" : ""}<small>${task}</small></div></div>`).join("");
+  if (current !== undefined || document.activeElement === $("home")) {
+    $("mapTitle").focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+}
+
+function navigation() {
+  updateScore();
+  const nav = document.querySelector("nav");
+  const {ids} = worldAt(current);
+  nav.hidden = ids.length === 1;
+  nav.replaceChildren();
+  ids.forEach((i,index) => {
+    const {name} = byId.get(i);
+    const button = document.createElement("button");
+    const number = index+1;
+    button.innerHTML = `<b>${done(i) ? "✓" : ""}${number}</b>${name}`;
+    button.setAttribute("aria-label", `${number}. ${name}`);
+    if (done(i)) button.className = "done";
+    if (i === current) button.setAttribute("aria-current","step");
+    button.disabled = !!prerequisite(i);
+    button.onclick = () => openGame(i);
+    nav.append(button);
+  });
+}
+
+function lock(locked) {
+  for (const input of controls.querySelectorAll("button,input,select,textarea")) input.disabled = locked;
+}
+
+function win() {
+  tone(880);
+  recordWin();
+  if (!done(current)) starBurst();
+  const reward = !done(current) && badges.find(([i]) => i === current);
+  complete(current);
+  navigation();
+  lock(true);
+  $("feedback").className = "success";
+  $("feedback").textContent = `★ ${byId.get(current).win}`;
+  if (reward) $("feedback").append(`\n\n🏆 Новое достижение: ${reward[2]}`);
+  document.querySelector(".task details").hidden = true;
+  const {ids} = worldAt(current);
+  const next = ids[ids.indexOf(current)+1];
+  go.textContent = next ? "Дальше →" : "Карта миров →";
+  go.onclick = next ? () => openGame(next) : showMap;
+}
+
+function openGame(index) {
+  stopFlight();
+  $("bridge").hidden = true;
+  cancelRun();
+  try { localStorage.setItem(lastKey,index); }
+  catch (error) { storageError(error); }
+  const fromMap = $("play").hidden;
+  $("course").hidden = true;
+  $("map").hidden = true;
+  $("play").hidden = false;
+  current = index;
+  const game = byId.get(index);
+  navigation();
+  for (const id of ["title","intro","hint"]) $(id).textContent = game[id];
+  const world = worldAt(index);
+  $("world").textContent = world.title;
+  $("level").textContent = `${world.ids.indexOf(index)+1} / ${world.ids.length}`;
+  renderResources(index);
+  if (fromMap) $("back").focus({preventScroll:true});
+  window.scrollTo(0,0);
+  $("trace").textContent = $("feedback").textContent = $("feedback").className = "";
+  scene.replaceChildren();
+  scene.removeAttribute("aria-live");
+  controls.replaceChildren();
+  const hint = document.querySelector(".task details");
+  hint.open = hint.hidden = false;
+  $("reset").onclick = () => openGame(index);
+  go.disabled = false;
+  go.textContent = "▶  Запустить";
+  engines[world.engine](game);
+  startLog(game);
+}
+
+$("back").onclick = showMap;
+$("signal").onclick = sendSignal;
+$("spaceView").onclick = () => changeView(false);
+$("listView").onclick = () => changeView(true);
+$("home").onclick = showMap;
+$("courseLink").onclick = () => showCourse();
+$("toCourse").onclick = () => showCourse(worldAt(current).track);
+for (const button of $("tracks").children) button.onclick = () => showCourse(button.dataset.track);
+for (const track of ["git","browser"]) {
+  $(track+"Link").onclick = () => {
+    const {ids} = worlds.find(w=>w.track===track);
+    flyTo(ids.find(id=>!done(id)) ?? ids[0]);
+  };
+}
+for (const filter of ["search","depth","status","format"]) $(filter).oninput = renderCourse;
+initCrew();
+showMap();

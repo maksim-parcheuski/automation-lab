@@ -1,0 +1,91 @@
+body:has(#map:not([hidden])) header{padding-bottom:16px}
+.atlasHeading,#telemetry,#viewMode{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.atlasHeading{margin-bottom:14px;flex-wrap:wrap}
+#mapTitle{margin:0;font-size:clamp(26px,4vw,36px)}
+#viewMode{background:#101125;border:1px solid var(--edge);padding:4px;border-radius:16px;gap:2px}
+#viewMode button,.mapActions button{font-size:14px;padding:9px 13px}
+#viewMode button{color:var(--soft);background:none;border-color:transparent}
+#viewMode [aria-pressed=true]{background:#393560;color:#fff}
+#map .mapActions{gap:9px;margin-bottom:16px}
+#signal{color:#ffe594;border-color:#846849;background:#32283a}
+#galaxy{position:relative;isolation:isolate;overflow:hidden;border-radius:26px;border:1px solid #454267;
+  background:radial-gradient(ellipse at 72% 70%,#53288566,transparent 50%),
+  radial-gradient(ellipse at 18% 22%,#1f637647,transparent 42%),#090d22;box-shadow:0 16px 48px #05051944}
+#galaxy:before{content:"";position:absolute;inset:-24%;z-index:-2;transform:rotate(-24deg);
+  background:radial-gradient(ellipse 55% 10% at 45% 46%,#adb1ff26,transparent),
+  radial-gradient(ellipse 58% 20% at 47% 52%,#723ccc42,transparent),radial-gradient(ellipse 22% 11% at 80% 48%,#5adeec29,transparent)}
+#stardust,#routes{position:absolute;inset:0;pointer-events:none;z-index:-1}
+#routes{width:100%;height:100%;stroke:#bbc9ff59;stroke-width:1.3;stroke-dasharray:4 7;fill:none}
+#trail{stroke:var(--mint);stroke-width:2;filter:drop-shadow(0 0 4px #52e9ff)}
+#planets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:24px 2% 18px;gap:6px 0}
+.planet,.planet:enabled:hover{position:relative;min-width:0;border:0;background:none;padding:0 3px;height:148px;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;filter:none;line-height:1.2}
+.planet:nth-child(even){top:10px}
+.planet:nth-child(odd){top:-6px}
+.planetName,.planet small{text-shadow:0 1px 5px #000,0 0 6px #070720}
+.planetName{font-size:clamp(13px,1.45vw,16px);margin-top:11px}
+.planet small{color:var(--gold);font-size:12px;margin-top:4px}
+.planet.target .planetName,.planet.explored small{color:var(--mint)}
+.globe{flex:none;position:relative;width:var(--diameter);aspect-ratio:1;border-radius:50%;margin-top:calc(80px - var(--diameter));
+  background:var(--tint);box-shadow:0 0 32px -8px var(--tint);transition:scale .24s ease}
+.target .globe,.planet:hover .globe{scale:1.12}
+.planet:hover .planetName{color:var(--mint)}
+.globe i,.globe i:before,.globe i:after,.globe:before,.globe:after{content:"";position:absolute;inset:0;border-radius:50%}
+.globe i{overflow:hidden;box-shadow:inset 1px 1px 2px #fff9}
+.globe i:after{background:radial-gradient(circle at 29% 22%,#ffffff66,transparent 37%,#11083355 63%,#070824df 86%);box-shadow:inset -2px -2px 4px #ffffff38}
+.globe:before{inset:-6px;background:conic-gradient(var(--mint) var(--progress),transparent 0);mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
+.target .globe:after{inset:-10px;border:1px dashed var(--tint);animation:spinOrbit 24s linear infinite}
+.belts i:before,.rings i:before{inset:-20%;transform:rotate(-17deg);background:repeating-linear-gradient(#481f6659 0 5%,#fff4 6% 10%,transparent 12% 18%,#ffffff69 19% 21%)}
+.rings .globe{outline:1px solid #ffffff70}
+.rings .globe:after,.rings.target .globe:after{inset:31% -33%;border:5px solid var(--tint);border-top-color:transparent;
+  transform:rotate(-21deg);animation:none;box-shadow:0 2px 0 #fff8,0 5px 0 #ffffff42}
+.ocean i:before{transform:rotate(-25deg);background:radial-gradient(ellipse 46% 24% at 15% 22%,#126179aa 99%,transparent),
+  radial-gradient(ellipse 22% 35% at 78% 58%,#26306c80 99%,transparent),radial-gradient(ellipse 34% 22% at 20% 81%,#183e7080 99%,transparent)}
+.ice i:before{background:linear-gradient(142deg,#ffffff9e 25%,transparent 26%),conic-gradient(from 55deg at 28% 62%,#ecefff88,transparent 22%,#4453bb88 23%,transparent 55%,#fff6)}
+.craters i:before{width:27%;height:27%;left:21%;top:19%;background:#2c1a543d;box-shadow:inset 1px 2px 3px #15102e4d,24px 16px 0 -1px #2715443b,0 29px 0 -4px #27154445}
+.eclipse i{background:radial-gradient(circle at 61% 58%,#0c0b24 50%,#272455 62%,transparent 65%)}
+.locked .globe{filter:grayscale(.9);opacity:.68}
+.locked small{color:#dedafc}
+#ship{position:absolute;z-index:2;width:52px;height:68px;margin:-34px 0 0 -26px;pointer-events:none;transform:rotate(28deg)}
+#ship svg{display:block;filter:drop-shadow(0 3px 6px #08081e9c)}
+#ship>svg{animation:pilot 3s ease-in-out infinite}
+#ship .exhaust{transform-origin:40px 72px;animation:engine .24s alternate infinite}
+#hangar{padding:15px 19px;border:1px solid var(--edge);border-radius:17px;background:#19192c;margin-top:16px}
+#hangar p{color:var(--soft);font-size:14px}
+#paints{display:flex;flex-wrap:wrap;gap:10px}
+#paints button{display:grid;place-items:center;flex:1 1 140px;gap:7px;font-size:13px}
+#paints [aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#1b373a}
+#paints button>svg{width:47px;transform:rotate(24deg)}
+#paints button:enabled:hover>svg{transform:rotate(33deg) translateY(-4px)}
+.flying #ship>svg{animation:none}
+.flying .target .globe{box-shadow:0 0 42px var(--tint)}
+#telemetry{min-height:81px;padding:14px 22px;background:#17192fdf;border-top:1px solid #454267}
+#telemetry span{display:block;color:var(--soft);font-size:14px}
+#launch{background:var(--mint);color:#102e31;flex:none}
+.spark{position:fixed;pointer-events:none;z-index:5;font-size:22px;line-height:1;color:var(--gold)}
+@keyframes pilot{50%{transform:translateY(-5px)}}
+@keyframes engine{to{transform:scaleY(.67)}}
+@keyframes spinOrbit{to{transform:rotate(1turn)}}
+@media(min-width:821px) and (max-height:820px){
+  #planets{padding-block:18px 8px;gap:0}
+  .planet{height:141px}
+  #telemetry{min-height:70px;padding-block:10px}
+}
+@media(max-width:820px){
+  #planets{grid-template-columns:repeat(3,minmax(0,1fr));padding-inline:1%}
+  .planet{height:135px}
+  .globe{width:calc(var(--diameter)*.8);margin-top:calc(66px - var(--diameter)*.8)}
+  #telemetry{padding:12px;flex-wrap:wrap}
+  #launch{padding:10px 12px}
+}
+@media(max-width:480px){
+  #map .mapActions{gap:6px}
+  .mapActions button,#viewMode button{font-size:13px;padding:8px}
+  #planets{padding-top:19px}
+  .planet{height:127px}
+  .planetName{font-size:12px}
+  .globe{width:calc(var(--diameter)*.7);margin-top:calc(60px - var(--diameter)*.7)}
+  #ship{width:41px;height:54px;margin:-27px 0 0 -20px}
+  #telemetry{font-size:14px}
+  #telemetry span{font-size:13px}
+}
