@@ -5,7 +5,7 @@ const planetStyles = [
   ["#78baff",66,"ice"],["#ff957b",77,"rings"],["#a9f986",62,"ocean"],
   ["#fbb668",77,"craters"],["#a9d6ff",60,"ice"],["#e4a2ff",80,"rings"],
   ["#63e9ff",60,"craters"],["#ff84c2",72,"belts"],["#ae9dff",65,"craters"],
-  ["#82eaff",70,"eclipse"],["#ff8664",65,"ocean"],["#69efb1",75,"rings"]
+  ["#82eaff",70,"eclipse"],["#ff8664",65,"ocean"],["#69efb1",75,"rings"],["#ffe48a",72,"ice"]
 ];
 const prefersStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 let flight, selectedMission, dock, pinned;
@@ -47,11 +47,11 @@ function renderHangar() {
   equip(Math.max(0,paints.findIndex(([name,cost])=>saved===name && cleared.size>=cost)));
 }
 
-function changeView(list) {
+function changeView(mode) {
   stopFlight();
-  try { localStorage.setItem(modeKey,list ? "list" : "space"); }
+  try { localStorage.setItem(modeKey,mode); }
   catch (error) { storageError(error); }
-  setMapMode(list);
+  setMapMode(mode);
   targetMission(selectedMission);
 }
 
@@ -70,7 +70,7 @@ function reachableMission(id) {
 
 function sendSignal() {
   if (flight) return;
-  if ($("galaxy").hidden) changeView(false);
+  if ($("galaxy").hidden) changeView("space");
   const available = availableSignals();
   const pool = available.length ? available : worlds.map(w=>w.ids[0]);
   const choices = pool.length>1 ? pool.filter(id=>id!==selectedMission) : pool;
@@ -79,21 +79,66 @@ function sendSignal() {
   $("launch").focus();
 }
 
-function setMapMode(list) {
-  $("galaxy").hidden = list;
-  $("worlds").hidden = !list;
-  $("spaceView").setAttribute("aria-pressed",!list);
-  $("listView").setAttribute("aria-pressed",list);
-  if (!list) drawSpace();
+const routesQA = [
+  ["Первый полёт","Освой команды, найди ошибку и собери первую проверку.",["step","route","loop","color","probe","test","radar-edge"]],
+  ["Проверяю код ИИ","Поймай ошибки на радаре и напиши три проверки на JavaScript.",worlds.find(w=>w.track==="radar").ids],
+  ["Пишу на JavaScript","От переменных к собственным функциям и автоматическим проверкам.",["color","charge","rows","quotes","power","pair","threshold","formula","double","switchLight","powerUp","echo"]],
+  ...worlds.filter(w=>["git","browser"].includes(w.track)).map(w=>[w.title,w.description,w.ids])
+];
+
+let activeRoute;
+function launchRoute(title,ids,id) {
+  activeRoute = {title,ids,replay:ids.every(done)};
+  openGame(id);
+}
+function nextRouteMission(ids) {
+  const next = ids.find(item=>!done(item));
+  return next && reachableMission(next);
+}
+function showItinerary() {
+  const el = $("itinerary");
+  el.replaceChildren();
+  const assigned = assignedMissions(reply);
+  const routes = [...routesQA];
+  if (assigned.length) routes.unshift(["Задания капитана","Для закрытой миссии сначала пройдём подготовку.",assigned]);
+  for (const [title,description,ids] of routes) {
+    const row = node("section");
+    const next = ids.find(id=>!done(id));
+    const start = reachableMission(next ?? ids[0]);
+    const bar = node("progress");
+    bar.max = ids.length;
+    bar.value = ids.filter(done).length;
+    bar.setAttribute("aria-label",title);
+    const list = node("details");
+    list.append(node("summary",`Все миссии · ${bar.value}/${bar.max}`));
+    for (const id of ids) {
+      const button = lessonLink(id);
+      button.onclick = () => launchRoute(title,ids,id);
+      list.append(button);
+    }
+    const label = !next ? "✓ Повторить" : start!==next ? "Подготовка" : bar.value ? "Продолжить" : "Начать";
+    row.append(node("h2",title),node("span",description),bar,
+      action(`${label} · ${byId.get(start).title} →`,()=>launchRoute(title,ids,start)),list);
+    el.append(row);
+  }
+}
+function setMapMode(mode) {
+  for (const [view,id] of [["space","galaxy"],["list","worlds"],["route","itinerary"]]) {
+    $(id).hidden = mode!==view;
+    $(view+"View").setAttribute("aria-pressed",mode===view);
+  }
+  if (mode==="space") drawSpace();
+  if (mode==="route") showItinerary();
 }
 
 function chartGalaxy() {
   const planets = $("planets");
   planets.replaceChildren();
-  let list = false;
+  let mode = "space";
   let last = current;
   try {
-    list = localStorage.getItem(modeKey)==="list";
+    const saved = localStorage.getItem(modeKey);
+    if (saved==="list" || saved==="route") mode = saved;
     last ??= localStorage.getItem(lastKey);
   } catch (error) { storageError(error); }
   dock = worldAt(last) ?? worlds[0];
@@ -146,7 +191,7 @@ function chartGalaxy() {
     planets.append(planet);
   });
   targetMission(resumeLesson() ?? dock.ids[0]);
-  setMapMode(list);
+  setMapMode(mode);
 }
 
 function targetMission(id,signal=false) {

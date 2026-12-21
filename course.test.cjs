@@ -21,7 +21,75 @@ for (const file of scripts) {
 const course = vm.runInContext(`({lessons,worlds,topics,skills,badges,byId,prerequisite,complete,
   cleared,done,resumeLesson,lastKey,legacyProgress,matchesExpected,runChecks,gitState,gitStep,
   availableSignals,reachableMission,checkPacket,newPacket,newEntry,reportFor,requireNewer,
-  reportChanges,githubName})`,context);
+  reportChanges,radarCases,radarCode,scanVersions,routesQA,assignRoute,assignedMissions,nextRouteMission})`,context);
+
+test("expedition order survives jsonb reordering and older replies without an order",()=>{
+  const plan = course.assignRoute(course.newPacket("reply","00000000-0000-4000-a000-000000000002"),["step","route","loop"]);
+  plan.entries = Object.fromEntries(Object.entries(plan.entries).reverse());
+  assert.deepEqual([...course.assignedMissions(plan)],["step","route","loop"]);
+  plan.entries.step.assigned = false;
+  assert.deepEqual([...course.assignedMissions(plan)],["route","loop"]);
+  delete plan.order;
+  assert.deepEqual([...course.assignedMissions(plan)],["loop","route"]);
+});
+
+test("each radar code challenge catches a flawed check and accepts a working one",async()=>{
+  const checks = {
+    "radar-counter":({before,after})=>after===before+1,
+    "radar-text":text=>text.toLowerCase().trim()==="готов",
+    "radar-list":({expected,actual})=>JSON.stringify(expected)===JSON.stringify(actual)
+  };
+  for (const game of course.radarCode) {
+    const starter = vm.runInNewContext(`${game.starter};verify`);
+    assert.ok(game.tests.some(([input,ok])=>starter(input)!==ok),game.topic);
+    for (const [input,ok] of game.tests) assert.equal(checks[game.topic](input),ok,game.topic);
+  }
+});
+
+test("assigning a route retains earlier reviews and does not edit a saved packet in place",()=>{
+  const plan = course.newPacket("reply","00000000-0000-4000-a000-000000000001");
+  plan.entries.step = {assigned:false,status:"understood",comment:"Объясни ход"};
+  const result = course.assignRoute(plan,["step","route"]);
+  assert.equal(result.entries.step.comment,"Объясни ход");
+  assert.equal(result.entries.step.status,"understood");
+  assert.equal(result.entries.route.assigned,true);
+  assert.equal(plan.entries.step.assigned,false);
+  assert.ok(!plan.entries.route);
+});
+
+test("route navigation crosses worlds and starts with missing preparation",()=>{
+  const {cleared,nextRouteMission} = course;
+  try {
+    assert.equal(nextRouteMission(["double"]),"color");
+    cleared.add("color");
+    assert.equal(nextRouteMission(["color","probe"]),"probe");
+    assert.equal(nextRouteMission(["double"]),"charge");
+    assert.equal(nextRouteMission(["color"]),undefined);
+  } finally { cleared.clear(); }
+});
+
+test("each radar puzzle needs exactly the advertised number of signals",()=>{
+  for (const game of course.radarCases) {
+    let minimum = Infinity;
+    for (let mask=1;mask<2**game.inputs.length;mask++) {
+      const ids = game.inputs.map((_,i)=>i).filter(i=>mask & (1<<i));
+      if (course.scanVersions(game,ids).every(Boolean)) minimum = Math.min(minimum,ids.length);
+    }
+    assert.equal(minimum,game.budget,game.topic);
+  }
+});
+
+test("a fresh pilot can finish each route without leaving it for prerequisites",()=>{
+  for (const [title,,ids] of course.routesQA) {
+    try {
+      for (const id of ids) {
+        assert.ok(course.byId.has(id),id);
+        assert.equal(course.prerequisite(id),null,`${title}: ${id}`);
+        course.cleared.add(id);
+      }
+    } finally { course.cleared.clear(); }
+  }
+});
 
 test("crew notifications announce new SOS and wins only once, not historical wins",()=>{
   const first = {name:"Луна",entries:{step:{passed:1}}};

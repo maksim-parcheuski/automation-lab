@@ -164,7 +164,8 @@ function renderResources(id) {
     link.href = guide + game.doc;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = `Документация ${worldAt(id).track==="git" ? "Git" : "Playwright"} ↗`;
+    link.textContent = worldAt(id).track==="radar" ? "Мутационное тестирование ↗" :
+      `Документация ${worldAt(id).track==="git" ? "Git" : "Playwright"} ↗`;
     $("resources").append(link);
     return;
   }
@@ -184,6 +185,7 @@ function renderResources(id) {
 }
 
 function showCourse(track = "js") {
+  activeRoute = undefined;
   stopFlight();
   cancelRun();
   scene.replaceChildren();

@@ -20,6 +20,7 @@
   <script defer src="advanced.js"></script>
   <script defer src="git-lab.js"></script>
   <script defer src="browser-lab.js"></script>
+  <script defer src="radar.js"></script>
   <script defer src="curriculum.js"></script>
   <script defer src="robot.js"></script>
   <script defer src="experiments.js"></script>
@@ -44,12 +45,13 @@
         <div id="viewMode" role="group" aria-label="Вид карты">
           <button id="spaceView" aria-pressed="true">✧ Вселенная</button>
           <button id="listView" aria-pressed="false">☷ Список</button>
+            <button id="routeView" aria-pressed="false">↗ Маршрут</button>
         </div>
       </div>
       <div class="crewLinks">
         <button id="journalLink">Бортовой журнал</button>
         <button id="captainLink">Кабинет капитана</button>
-        <span id="orders"></span>
+        <button id="orders" hidden></button>
         <button id="invitePrompt" hidden>✦ Принять приглашение</button>
       </div>
       <div class="mapActions">
@@ -71,6 +73,7 @@
         </div>
       </div>
       <div id="worlds" hidden></div>
+      <div id="itinerary" hidden></div>
       <details id="hangar">
         <summary>Ангар · Настроить ракету</summary>
         <p>Выбери корпус. Новые цвета открываются за пройденные задания, звёзды не расходуются.</p>
@@ -126,6 +129,7 @@
         <button data-track="js">JavaScript Core</button>
         <button data-track="git">Git</button>
         <button data-track="browser">Браузер и Playwright</button>
+        <button data-track="radar">Радар ошибок</button>
       </div>
       <p id="coverage"></p>
       <div id="trackLessons"></div>
@@ -146,6 +150,7 @@
     <div id="play" hidden>
     <button id="back">← Карта миров</button>
     <button id="toCourse">Программа</button>
+    <span id="routeLabel" hidden></span>
     <nav aria-label="Мини-игры"></nav>
     <section class="panel">
       <div class="visual">

@@ -14,6 +14,9 @@ function checkPacket(data,type) {
       !validTime(data.updated) || !isRecord(data.entries) ||
       (type==="report" && (!validText(data.name,40) ||
         (data.github!==undefined && !validText(data.github,39))))) throw new Error("Неизвестный формат или версия файла.");
+  if (type==="reply" && data.order!==undefined && (!Array.isArray(data.order) ||
+    data.order.length>lessons.length || data.order.some(id=>!byId.has(id)) ||
+    new Set(data.order).size!==data.order.length)) throw new Error("Некорректный порядок экспедиции.");
   for (const [id,item] of Object.entries(data.entries)) {
     if (!byId.has(id) || !isRecord(item)) throw new Error("Неизвестная миссия в файле.");
     const ok = type==="report"

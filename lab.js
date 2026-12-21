@@ -38,6 +38,7 @@ function updateScore() {
 }
 
 function showMap() {
+  activeRoute = undefined;
   cancelRun();
   $("bridge").hidden = true;
   updateOrders();
@@ -131,10 +132,21 @@ function win() {
   $("feedback").className = "success";
   $("feedback").textContent = `★ ${byId.get(current).win}`;
   if (reward) $("feedback").append(`\n\n🏆 Новое достижение: ${reward[2]}`);
+  if (journal && byId.get(current).discuss) {
+    $("feedback").append(node("p",byId.get(current).discuss),action("Объяснить капитану",()=>{
+      $("logNote").open = true;
+      $("reflection").focus();
+    }));
+  }
   document.querySelector(".task details").hidden = true;
   const {ids} = worldAt(current);
-  const next = ids[ids.indexOf(current)+1];
-  go.textContent = next ? "Дальше →" : "Карта миров →";
+  let next = ids[ids.indexOf(current)+1];
+  if (activeRoute) {
+    const route = activeRoute.ids;
+    next = activeRoute.replay ? route[route.indexOf(current)+1] : nextRouteMission(route);
+  }
+  go.textContent = activeRoute ? next ? `Дальше · ${byId.get(next).name} →` : "✓ Маршрут пройден →" :
+    next ? "Дальше →" : "Карта миров →";
   go.onclick = next ? () => openGame(next) : showMap;
 }
 
@@ -153,6 +165,11 @@ function openGame(index) {
   navigation();
   for (const id of ["title","intro","hint"]) $(id).textContent = game[id];
   const world = worldAt(index);
+  $("routeLabel").hidden = !activeRoute;
+  if (activeRoute) {
+    const count = activeRoute.ids.filter(done).length;
+    $("routeLabel").textContent = `↗ ${activeRoute.title} · ${count}/${activeRoute.ids.length}${activeRoute.ids.includes(index) ? "" : " · Подготовка"}`;
+  }
   $("world").textContent = world.title;
   $("level").textContent = `${world.ids.indexOf(index)+1} / ${world.ids.length}`;
   renderResources(index);
@@ -173,8 +190,7 @@ function openGame(index) {
 
 $("back").onclick = showMap;
 $("signal").onclick = sendSignal;
-$("spaceView").onclick = () => changeView(false);
-$("listView").onclick = () => changeView(true);
+for (const view of ["space","list","route"]) $(view+"View").onclick = () => changeView(view);
 $("home").onclick = showMap;
 $("courseLink").onclick = () => showCourse();
 $("toCourse").onclick = () => showCourse(worldAt(current).track);

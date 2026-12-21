@@ -127,7 +127,28 @@ async function refreshCrew() {
 }
 
 function pollCrew() {
-  if (!document.hidden && navigator.onLine) refreshCrew().catch(error=>announce(`Ошибка обновления: ${error.message}`));
+  if (document.hidden || !navigator.onLine || !cloudUser) return;
+  if (captainMode && !$("bridge").hidden) {
+    refreshCrew().catch(error=>announce(`Ошибка обновления: ${error.message}`));
+  } else if (!$("map").hidden || !$("bridge").hidden) {
+    fetchReview(true).catch(error=>syncStatus(`Не удалось получить разбор: ${error.message}`));
+  }
+}
+async function fetchReview(automatic=false) {
+  const owner = cloudUser.id;
+  const pilot = journal.pilot;
+  let query = cloudClient.from("qa_replies").select("packet").eq("pilot",pilot);
+  if (automatic && reply) query = query.gt("packet->updated",reply.updated);
+  const row = await checked(query.maybeSingle());
+  if (owner!==cloudUser?.id || pilot!==journal.pilot) return;
+  if (!row) return "Нового ответа пока нет.";
+  if (automatic && reply && row.packet.updated<=reply.updated) return;
+  acceptReply(row.packet);
+  if (automatic) {
+    $("orders").textContent = "✦ Новый ответ капитана";
+    if (!$("bridge").hidden && !captainMode) announce("Пришёл новый разбор. Открой экспедицию ниже.");
+  }
+  return "Разбор получен.";
 }
 function initSync() {
   try {
@@ -148,6 +169,7 @@ function initSync() {
       if ((invitation || resume) && !$("map").hidden) openBridge(!invitation && resume==="captain");
       else if (!$("bridge").hidden) renderCloud();
       scheduleUpload();
+      if (!$("map").hidden) pollCrew();
     }).catch(error=>syncStatus(`Облако: ${error.message}`));
     setInterval(()=>{ pollCrew();uploadProgress(); },30000);
     window.addEventListener("online",()=>{ pollCrew();uploadProgress(); });
@@ -297,12 +319,7 @@ function renderCloud() {
       if (invitation===captain) clearInvitation();
       return "Отчёт передан.";
     }),
-    cloudAction("Получить разбор",async()=>{
-      const row = await checked(replies().select("packet").eq("pilot",journal.pilot).maybeSingle());
-      if (!row) return "Ответа пока нет.";
-      acceptReply(row.packet);
-      return "Разбор получен.";
-    }),
+    cloudAction("Получить разбор",()=>fetchReview()),
     cloudAction("Восстановить свой отчёт из облака",async()=>{
       const row = await checked(reports().select("packet").eq("owner",uid).maybeSingle());
       if (!row) return "В облаке нет отчёта.";
@@ -317,6 +334,7 @@ function renderCloud() {
       renderCloud();
       return "Облачных копий нет. Локальные копии сохраняются.";
     }));
+  setTimeout(pollCrew,0);
 }
 
 function clearInvitation() {

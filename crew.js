@@ -1,6 +1,29 @@
 "use strict";
 
 let reviewing, captainMode, reviewDirty = false;
+const reviewDrafts = new Map();
+
+// PostgreSQL jsonb does not preserve object key order.
+function assignedMissions(plan) {
+  if (!plan) return [];
+  return [...new Set([...(plan.order ?? []),...Object.keys(plan.entries)])]
+    .filter(id=>plan.entries[id]?.assigned);
+}
+
+function assignRoute(plan,ids) {
+  const next = structuredClone(plan);
+  for (const id of ids) {
+    const entry = next.entries[id] ??= {comment:"",status:"pending"};
+    entry.assigned = true;
+  }
+  next.order = [...new Set([...assignedMissions(plan),...ids])];
+  next.updated = Math.max(Date.now(),plan.updated+1);
+  return next;
+}
+
+function draftId(pilot,id) {
+  return `${pilot}:${id}`;
+}
 const verdicts = {pending:"На разбор",understood:"Понято",approved:"Подтверждено"};
 const when = time => time>1 ? new Date(time).toLocaleString("ru-RU") : "Нет даты";
 const lessonName = id => `${worldAt(id).title} · ${byId.get(id).title}`;
@@ -75,7 +98,12 @@ function stats(el,report) {
 }
 
 function updateOrders() {
-  const count = Object.entries(reply?.entries ?? {}).filter(([id,r])=>r.assigned && !done(id)).length;
+  const count = assignedMissions(reply).filter(id=>!done(id)).length;
+  $("orders").hidden = !reply;
+  $("orders").onclick = () => {
+    openBridge(false);
+    $("inbox").scrollIntoView({block:"start"});
+  };
   $("orders").textContent = count ? `✦ Назначено: ${count}` : reply ? "Есть ответ капитана" : "";
 }
 function showInbox() {
@@ -83,13 +111,18 @@ function showInbox() {
   el.replaceChildren();
   if (!reply) return;
   el.append(node("h2","Экспедиция · Ответ капитана"));
-  for (const [id,r] of Object.entries(reply.entries)) {
+  const assigned = assignedMissions(reply);
+  const next = assigned.find(id=>!done(id));
+  if (next) el.append(action(`Продолжить экспедицию · ${assigned.filter(done).length}/${assigned.length} →`,()=>
+    launchRoute("Задания капитана",assigned,reachableMission(next))));
+  for (const id of new Set([...assigned,...Object.keys(reply.entries)])) {
+    const r = reply.entries[id];
     const card = node("div");
     card.className = "console";
     card.append(node("b",`${r.assigned ? "✦ " : ""}${lessonName(id)}`),
       node("span",`${done(id) ? "★ Пройдено" : "Не пройдено"} · ${verdicts[r.status]}`));
     if (r.comment) card.append(node("p",r.comment));
-    if (r.assigned) card.append(action(prerequisite(id) ? "Начать подготовку →" : "Открыть →",()=>openGame(reachableMission(id))));
+    if (r.assigned) card.append(action(prerequisite(id) ? "Начать подготовку →" : "Открыть →",()=>launchRoute("Задания капитана",assigned,reachableMission(id))));
     el.append(card);
   }
 }
@@ -109,18 +142,19 @@ function showRoster(lesson) {
     for (const {report} of sos) {
       for (const [id,entry] of Object.entries(report.entries)) {
         if (!entry.sos) continue;
-        $("crewSummary").append(action(`SOS · ${report.name || report.pilot.slice(0,6)} / ${lessonName(id)} →`,()=>showReview(report.pilot,id)));
+        $("crewSummary").append(action(`SOS · ${report.name || report.github || report.pilot.slice(0,6)} / ${lessonName(id)} →`,()=>showReview(report.pilot,id)));
       }
     }
   }
   for (const {report,reply:plan} of visible) {
-    const button = action(`${report.name || report.github || "Космонавт"} · ${report.pilot.slice(0,6)}\n${reportSummary(report)}`,()=>{
+    const drafts = lessons.filter(game=>reviewDrafts.has(draftId(report.pilot,game.id))).length;
+    const button = action(`${report.name || report.github || "Космонавт"} · ${report.pilot.slice(0,6)}${drafts ? ` · Черновики: ${drafts}` : ""}\n${reportSummary(report)}`,()=>{
       showReview(report.pilot);
       $("review").scrollIntoView({block:"start"});
     });
     button.dataset.pilot = report.pilot;
     const avatar = githubAvatar(report.github);
-      if (avatar) button.prepend(avatar);
+    if (avatar) button.prepend(avatar);
     const bar = node("span");
     bar.className = "fleetLine";
     for (const w of worlds) {
@@ -159,10 +193,10 @@ function showReview(pilot,lesson) {
     }
     select.append(group);
   }
-  select.value = lesson ?? ids.find(id=>report.entries[id].sos) ?? ids[0] ?? lessons[0].id;
+  const unfinished = lessons.find(game=>reviewDrafts.has(draftId(pilot,game.id)));
+  select.value = lesson ?? unfinished?.id ?? ids.find(id=>report.entries[id].sos) ?? ids[0] ?? lessons[0].id;
   const editor = node("div");
   editor.className = "console";
-  editor.oninput = event => { if (event.target!==select) reviewDirty = true; };
   const notes = node("div");
   const assigned = node("input");
   assigned.type = "checkbox";
@@ -179,35 +213,77 @@ function showReview(pilot,lesson) {
     option.value = value;
     status.append(option);
   }
+  const saved = node("span");
+  saved.setAttribute("role","status");
+  const discard = action("Отменить правки",()=>{
+    reviewDrafts.delete(draftId(pilot,select.value));
+    refresh();
+  });
+  function markDraft() {
+    reviewDirty = true;
+    reviewDrafts.set(draftId(pilot,select.value),{assigned:assigned.checked,comment:comment.value,status:status.value});
+    saved.textContent = "Черновик в этой вкладке · не отправляется до сохранения.";
+    discard.hidden = false;
+  }
+  for (const field of [assigned,comment,status]) field.oninput = markDraft;
   function refresh() {
     const id = select.value;
     const item = report.entries[id];
-    const review = plan.entries[id];
+    const draft = reviewDrafts.get(draftId(pilot,id));
+    const review = draft ?? plan.entries[id];
+    reviewDirty = !!draft;
+    discard.hidden = !draft;
+    saved.textContent = draft ? "Восстановлен черновик из этой вкладки." : "";
     notes.replaceChildren(node("b",lessonName(id)),node("p",item?.note || "Нет объяснения"));
+    const game = byId.get(id);
+    const prompt = node("details");
+    prompt.append(node("summary","Задание и вопрос для разбора"),node("p",game.intro),
+      node("b",game.discuss ?? "Какой пример сломает неверное решение и почему?"),
+      node("p",game.win));
+    notes.append(prompt);
     if (item) notes.append(node("small",`${item.sos ? "SOS · " : ""}${item.passed ? "★ Пройдено" : "Не пройдено"} · Запуски: ${item.runs} · Подсказки: ${item.hints}`));
     if (item?.code!==undefined) notes.append(node("pre",item.code));
-    status.value = review?.status ?? "pending";
+    status.value = item?.passed ? review?.status ?? "pending" : "pending";
     status.disabled = !item?.passed;
     assigned.checked = !!review?.assigned;
     comment.value = review?.comment ?? "";
   }
   select.onchange = refresh;
   refresh();
-  const saved = node("span");
-  saved.setAttribute("role","status");
   const save = action("Сохранить разбор",()=>{
     const next = structuredClone(plan);
     const entry = {assigned:assigned.checked,comment:comment.value,status:status.value};
     if (!entry.assigned && !entry.comment && entry.status==="pending") delete next.entries[select.value];
     else next.entries[select.value] = entry;
-    next.updated = Date.now();
+    next.order = assignedMissions(next);
+    next.updated = Math.max(Date.now(),plan.updated+1);
     try {
       persistCrew({...crew,[pilot]:{report,reply:next}});
+      reviewDrafts.delete(draftId(pilot,select.value));
       showRoster(select.value);
       $("reviewMessage").textContent = "Сохранено локально. Передай ответ ученику.";
     } catch (error) { saved.textContent = error.message; }
   });
   saved.id = "reviewMessage";
+  const presets = node("details");
+  presets.append(node("summary","Добавить маршрут целиком"));
+  for (const [title,description,ids] of routesQA) {
+    const pending = ids.filter(id=>!report.entries[id]?.passed && !plan.entries[id]?.assigned);
+    const button = action(`${title} · +${pending.length}`,()=>{
+      if (pending.some(id=>reviewDrafts.has(draftId(pilot,id)))) {
+        saved.textContent = "Сначала сохрани или отмени черновики миссий этого маршрута.";
+        return;
+      }
+      try {
+        persistCrew({...crew,[pilot]:{report,reply:assignRoute(plan,pending)}});
+        showRoster(select.value);
+        $("reviewMessage").textContent = `Назначено: ${pending.length}. Передай сохранённый ответ ученику.`;
+      } catch (error) { saved.textContent = error.message; }
+    });
+    button.title = description;
+    button.disabled = !pending.length;
+    presets.append(button);
+  }
   const assignments = node("div");
   assignments.className = "crewLinks";
   for (const [id,r] of Object.entries(plan.entries)) {
@@ -216,7 +292,7 @@ function showReview(pilot,lesson) {
       refresh();
     }));
   }
-  editor.append(node("b","Персональная экспедиция"),assignments,select,notes,label,status,comment,save,saved,
+  editor.append(node("b","Персональная экспедиция"),presets,assignments,select,notes,label,status,comment,save,discard,saved,
     action("Скачать сохранённый ответ",()=>downloadPacket(plan)));
   const details = node("div");
   stats(details,report);
@@ -225,7 +301,12 @@ function showReview(pilot,lesson) {
       if (!confirm("Удалить этот отчёт и сохранённый разбор из браузера?")) return;
       const next = {...crew};
       delete next[pilot];
-      try { persistCrew(next); reviewing = undefined; showRoster(); }
+      try {
+        persistCrew(next);
+        for (const game of lessons) reviewDrafts.delete(draftId(pilot,game.id));
+        reviewing = undefined;
+        showRoster();
+      }
       catch (error) { announce(error.message); }
     }));
   for (const button of $("roster").querySelectorAll("button"))
@@ -262,6 +343,7 @@ function acceptReply(packet) {
   reply = packet;
   showInbox();
   updateOrders();
+  if (!$("map").hidden && !$("itinerary").hidden) showItinerary();
   if (!captainMode) stats($("myStats"),journal);
 }
 function restoreReport(packet) {
