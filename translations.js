@@ -2,6 +2,15 @@
 
 // English source text: [Ukrainian, Russian]
 const translations = {
+  "Search by GitHub login, call sign or ID": ["Пошук за логіном GitHub, позивним або ID","Поиск по логину GitHub, позывному или ID"],
+  "Access already granted.": ["Доступ уже надано.","Доступ уже предоставлен."],
+  "Account not found. Use the account ID, not the pilot ID.": ["Акаунт не знайдено. Введи ID акаунта, а не пілота.","Аккаунт не найден. Введи ID аккаунта, а не пилота."],
+  "No matches.": ["Збігів немає.","Совпадений нет."],
+  "No shared reports or grants yet.": ["Поки немає звітів або наданих дозволів.","Пока нет отчётов или выданных разрешений."],
+  "Could not confirm the access change.": ["Не вдалося підтвердити зміну доступу.","Не удалось подтвердить изменение доступа."],
+  "Access granted. The language menu updates within 30 seconds while the app is open.": ["Доступ надано. В активній вкладці меню мов оновиться протягом 30 секунд.","Доступ предоставлен. В активной вкладке меню языков обновится в течение 30 секунд."],
+  "Add by account ID": ["Додати за ID акаунта","Добавить по ID аккаунта"],
+  "Names come from shared reports. Verify the account ID before granting access.": ["Імена взято зі звітів. Перед наданням доступу звір ID акаунта.","Имена взяты из отчётов. Перед выдачей доступа сверь ID аккаунта."],
   "Knowledge check": ["Перевірка знань","Проверка знаний"],
   "Wrong choices": ["Хибні відповіді","Ошибочные ответы"],
   "Checks": ["Спроби перевірки","Попытки зачёта"],

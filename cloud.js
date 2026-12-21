@@ -188,7 +188,11 @@ function initSync() {
       scheduleUpload();
       if (!$("map").hidden) pollCrew();
     }).catch(error=>syncStatus(`${tr("Cloud")}: ${error.message}`));
-    setInterval(()=>{ pollCrew();uploadProgress(); },30000);
+    setInterval(()=>{
+      pollCrew();
+      uploadProgress();
+      if (!document.hidden && navigator.onLine && cloudUser && !isLanguageOwner(cloudUser)) updateLanguageAccess(cloudUser);
+    },30000);
     window.addEventListener("online",()=>{ pollCrew();uploadProgress(); });
     document.addEventListener("visibilitychange",()=>{ if (document.hidden) uploadProgress(); else pollCrew(); });
   } catch (error) { storageError(error); }
@@ -251,36 +255,112 @@ async function checked(query) {
   return data;
 }
 
+function languageMembers(reports,grants) {
+  const members = new Map(grants.map(({user_id})=>[user_id,{id:user_id,name:"",login:"",allowed:true}]));
+  for (const {owner,name,login} of reports) {
+    members.set(owner,{id:owner,name:name?.trim() || "",login:login ? `@${login}` : "",allowed:members.has(owner)});
+  }
+  return [...members.values()].sort((a,b)=>Number(b.allowed)-Number(a.allowed) ||
+    (a.login || a.name || a.id).localeCompare(b.login || b.name || b.id));
+}
+
 function languageAccessPanel(uid) {
   const panel = node("details");
+  const body = node("div");
+  body.className = "accessBody";
+  const search = node("input");
+  search.type = "search";
+  search.placeholder = tr("Search by GitHub login, call sign or ID");
+  search.setAttribute("aria-label",search.placeholder);
+  const manual = node("details");
   const input = node("input");
   input.placeholder = tr("User ID from the flight log");
   input.setAttribute("aria-label",input.placeholder);
   const list = node("div");
   list.className = "accessList";
+  const status = node("div");
+  status.setAttribute("role","status");
+  const load = action(tr("Refresh access list"),()=>run(refresh,status));
+  const manualStatus = node("div");
+  manualStatus.setAttribute("role","status");
+  const add = action(tr("Grant access"),()=>change(input.value.trim().toLowerCase(),false,manualStatus));
   const grants = () => cloudClient.from("qa_russian_access");
-  async function refresh() {
-    const rows = await checked(grants().select("user_id").order("user_id"));
-    if (uid!==cloudUser?.id) return;
-    list.replaceChildren();
-    if (!rows.length) list.append(node("small",tr("No additional users.")));
-    for (const {user_id} of rows) {
-      list.append(cloudAction(`${tr("Revoke access")} · ${user_id}`,async()=>{
-        await checked(grants().delete().eq("user_id",user_id).select("user_id").single());
-        await refresh();
-        return tr("Language access revoked.");
-      }));
+  let members = [];
+  let busy = false;
+  async function run(task,message) {
+    if (busy || uid!==cloudUser?.id) return;
+    busy = true;
+    for (const control of body.querySelectorAll("button,input")) control.disabled = true;
+    message.textContent = tr("Link to the base…");
+    try {
+      message.textContent = await task();
+    } catch (error) {
+      message.textContent = error.code==="23505" ? tr("Access already granted.") :
+        error.code==="23503" ? tr("Account not found. Use the account ID, not the pilot ID.") :
+        `${tr("Communication error")}: ${error.message}`;
+    } finally {
+      busy = false;
+      for (const control of body.querySelectorAll("button,input")) control.disabled = false;
     }
   }
-  const load = cloudAction(tr("Refresh access list"),refresh);
-  panel.append(node("summary",tr("Russian language access")),input,cloudAction(tr("Grant access"),async()=>{
-    const id = input.value.trim().toLowerCase();
-    if (!uuidPattern.test(id) || id===uid) throw new Error(tr("Enter another user's account ID."));
-    await checked(grants().insert({user_id:id}));
-    input.value = "";
-    await refresh();
-    return tr("Access granted. Reload the app to update the language menu.");
-  }),load,list);
+  function render() {
+    const query = search.value.trim().toLowerCase();
+    list.replaceChildren();
+    for (const member of members) {
+      const {id,login,name,allowed} = member;
+      if (![login,name,id].some(value=>value.toLowerCase().includes(query))) continue;
+      const row = node("div");
+      row.className = "accessRow";
+      const info = node("div");
+      info.append(node("b",[login,name].filter(Boolean).join(" · ") || tr("Account and ID")),node("small",id));
+      const message = node("div");
+      message.setAttribute("role","status");
+      const button = action("",()=>change(id,member.allowed,message,button));
+      updateButton(button,allowed,login || name || id);
+      row.append(info,button,message);
+      list.append(row);
+    }
+    if (!list.childElementCount) list.append(node("small",query ? tr("No matches.") : tr("No shared reports or grants yet.")));
+  }
+  function updateButton(button,allowed,label) {
+    button.textContent = allowed ? tr("Revoke access") : tr("Grant access");
+    button.setAttribute("aria-label",`${button.textContent} · ${label}`);
+    button.className = allowed ? "" : "primaryCrew";
+  }
+  function change(id,allowed,message,button) {
+    return run(async()=>{
+      if (!uuidPattern.test(id) || id===uid) return tr("Enter another user's account ID.");
+      const member = members.find(m=>m.id===id);
+      if (!button && member?.allowed) return tr("Access already granted.");
+      const query = allowed ? grants().delete().eq("user_id",id) : grants().insert({user_id:id});
+      const row = await checked(query.select("user_id").single());
+      if (row?.user_id!==id) throw new Error(tr("Could not confirm the access change."));
+      if (member) member.allowed = !allowed;
+      else members.push({id,login:"",name:"",allowed:true});
+      if (button) updateButton(button,!allowed,member.login || member.name || id);
+      else {
+        input.value = "";
+        render();
+      }
+      return allowed ? tr("Language access revoked.") : tr("Access granted. The language menu updates within 30 seconds while the app is open.");
+    },message);
+  }
+  async function refresh() {
+    const [reports,rows] = await Promise.all([
+      checked(cloudClient.from("qa_reports").select("owner,name:packet->>name,login:packet->>github").eq("captain",uid)),
+      checked(grants().select("user_id"))
+    ]);
+    members = languageMembers(reports,rows);
+    render();
+    return "";
+  }
+  search.oninput = render;
+  const tools = node("div");
+  tools.className = "accessTools";
+  tools.append(search,load);
+  manual.append(node("summary",tr("Add by account ID")),input,add,manualStatus);
+  body.append(node("small",tr("Names come from shared reports. Verify the account ID before granting access.")),tools,status,list,manual);
+  panel.append(node("summary",tr("Russian language access")),body);
   panel.ontoggle = () => { if (panel.open) load.click(); };
   return panel;
 }

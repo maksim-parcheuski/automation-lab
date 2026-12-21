@@ -24,7 +24,15 @@
 #crewNews{padding:10px 16px;border:1px solid #957949;border-radius:14px;background:#302738;max-height:190px;overflow:auto}
 #bridge #crewNews p{color:var(--gold);margin:5px 0}
 #bridge #cloud input{width:100%}
-.accessList{display:grid;gap:8px;min-width:0}
+.accessBody,.accessList,.accessRow>div:first-child{display:grid;gap:8px;min-width:0}
+.accessBody{margin-top:12px;gap:12px}
+.accessRow,.accessTools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.accessRow{padding:12px;border:1px solid var(--edge);border-radius:12px;background:#141426}
+.accessBody [role=status]{grid-column:1/-1;color:var(--gold);font-size:14px}
+.accessBody [role=status]:empty{display:none}
+.accessBody button{min-height:44px}
+.accessBody details>*:not(summary){margin-top:10px}
+@media(max-width:600px){.accessRow,.accessTools{grid-template-columns:minmax(0,1fr)}.accessBody button{width:100%}}
 #invitePrompt{color:var(--gold)}
 #bridge{max-width:900px;margin:auto}
 #bridgeTitle:focus{outline:none}

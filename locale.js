@@ -37,6 +37,7 @@ async function updateLanguageAccess(user) {
       allowed = verified?.id===user.id && await canUseRussian(cloudClient,verified);
     } catch (error) {
       syncStatus(`GitHub: ${error.message}`);
+      return;
     }
     if (revision!==accessRevision || cloudUser?.id!==user.id) return;
   }

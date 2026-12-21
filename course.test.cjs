@@ -87,6 +87,17 @@ test("only the owner's GitHub provider identity grants administrative access",()
   assert.equal(owner({identities:[{provider:"github",id:"91889214"}]}),true);
 });
 
+test("language access joins shared reports by account, not by pilot or display name",()=>{
+  const members = vm.runInContext("languageMembers",context);
+  const rows = members([
+    {owner:"one",pilot:"two",name:"Nova",login:"alpha"},
+    {owner:"two",pilot:"one",name:"Nova",login:"beta"}
+  ],[{user_id:"two"},{user_id:"outside"}]);
+  assert.deepEqual(Array.from(rows,r=>[r.id,r.login,r.allowed]),[
+    ["two","@beta",true],["outside","",true],["one","@alpha",false]
+  ]);
+});
+
 test("additional Russian access follows the verified account grant and revocation",async()=>{
   const allowed = vm.runInContext("canUseRussian",context);
   let grant = "student";
