@@ -5,7 +5,7 @@ function addWorkshop({title,description,icon,guide,example,badge,items,track}) {
   lessons.push(...items.map(item=>({...item,id:item.topic})));
   worlds.push({title,description,icon,engine:"workshop",ids,track});
   skills.push([title,ids,guide,example]);
-  badges.push([ids.at(-1),icon,badge,`Пройти мир «${title}»`]);
+  badges.push([ids.at(-1),icon,badge,`${tr("Pass the world")} «${title}»`]);
 }
 
 function workshop(game) {
@@ -18,11 +18,11 @@ function workshop(game) {
   const result = document.createElement("div");
   result.className = "output";
   scene.append(result);
-  result.textContent = game.predict ? "Сначала предскажи результат" : "Выбери решение";
+  result.textContent = game.predict ? tr("First, predict the outcome") : tr("Choose a solution");
   const choices = document.createElement("div");
   choices.className = "answers";
   controls.append(choices);
-  go.textContent = game.predict ? "▶ Проверить прогноз" : "Проверить решение";
+  go.textContent = game.predict ? tr("▶ Check the forecast") : tr("Verify the decision");
   go.disabled = true;
   let selected;
   for (const [index,text] of game.options.entries()) {
@@ -48,7 +48,7 @@ function workshop(game) {
           {fn:"predict",tests:[[null]]},run.signal);
         if (run.signal.aborted) return;
         if (outcome.error) throw new Error(outcome.error);
-        result.textContent = `Результат: ${describeValue(outcome.value)}`;
+        result.textContent = `${tr("The result")}: ${describeValue(outcome.value)}`;
         if (!matchesExpected(outcome.value,game.options[selected])) {
           $("feedback").textContent = game.hint;
           return;
@@ -65,7 +65,7 @@ function workshop(game) {
       }
     } else if (selected !== game.answer) {
       result.textContent = game.misses[selected];
-      $("feedback").textContent = "Попробуй другой вариант.";
+      $("feedback").textContent = tr("Try another one.");
       return;
     } else result.textContent = game.options[selected];
     win();

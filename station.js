@@ -8,13 +8,13 @@ function station(game) {
 }
 
 function greeting() {
-  scene.innerHTML = `<span class="antenna" aria-hidden="true">◉</span><div class="output">Ожидаю сообщение…</div>`;
-  controls.innerHTML = `<pre>alert("<input aria-label="Сообщение" maxlength="24" autocomplete="off" spellcheck="false">");</pre>`;
+  scene.innerHTML = `<span class="antenna" aria-hidden="true">◉</span><div class="output">${tr("Waiting for a message")}…</div>`;
+  controls.innerHTML = `<pre>alert("<input class="signalMessage" aria-label="${tr("Message")}" maxlength="24" autocomplete="off" spellcheck="false">");</pre>`;
   const field = controls.querySelector("input");
   const output = scene.querySelector(".output");
   field.oninput = () => {
     $("feedback").textContent = "";
-    output.textContent = "Ожидаю сообщение…";
+    output.textContent = tr("Waiting for a message…");
   };
   field.onkeydown = event => {
     if (event.key === "Enter") go.click();
@@ -34,11 +34,11 @@ function greeting() {
       if (run.signal.aborted) return;
       if (Object.hasOwn(result,"error")) throw new Error(result.error);
       const message = result.value;
-      output.textContent = `Сообщение: ${JSON.stringify(message)}`;
-      if (message === "Привет") win();
+      output.textContent = `${tr("Message")}: ${JSON.stringify(message)}`;
+      if (message === tr("Hey")) win();
       else {
         field.disabled = false;
-        $("feedback").textContent = "Спутник ждёт слово Привет. Проверь регистр и пробелы.";
+        $("feedback").textContent = tr("Satellite awaits the word Hello. Check the register and gaps.");
       }
     } catch (error) {
       if (!run.signal.aborted) {
@@ -55,7 +55,7 @@ function greeting() {
 }
 
 function transmission() {
-  const outcomes = ["Отмена ввода","Отказ от отправки","Сообщение отправлено"];
+  const outcomes = [tr("Cancellation of entry"),tr("Refusal to send"),tr("Message sent")];
   const seen = new Set();
   const log = document.createElement("div");
   log.className = "output";
@@ -71,27 +71,27 @@ function transmission() {
     seen.add(index);
     rows[index].textContent = `✓ ${outcomes[index]}`;
     rows[index].classList.add("success");
-    $("trace").textContent = `Исходов: ${seen.size} / 3`;
+    $("trace").textContent = `${tr("Exodus")}: ${seen.size} / 3`;
     log.textContent = value;
     if (seen.size === 3) win();
     else promptStep();
   }
   function promptStep() {
-    controls.innerHTML = `<pre>const text = prompt("Сигнал");</pre>
-      <label>Сигнал <input class="signalText" maxlength="32" autocomplete="off"></label>
-      <button>Отмена</button>`;
+    controls.innerHTML = `<pre>const text = prompt("${tr("Signal")}");</pre>
+      <label>${tr("Signal")} <input class="signalText" maxlength="32" autocomplete="off"></label>
+      <button>${tr("Cancellation")}</button>`;
     controls.querySelector("button").onclick = () => finish(0,"prompt → null");
     go.textContent = "OK →";
     go.onclick = () => {
       const text = JSON.stringify(controls.querySelector("input").value);
       log.textContent = `prompt → ${text}`;
-      controls.innerHTML = `<pre>const ok = confirm("Отправить?");</pre><button>Не отправлять</button>`;
+      controls.innerHTML = `<pre>const ok = confirm("${tr("Send")}?");</pre><button>${tr("Don't send")}</button>`;
       controls.querySelector("button").onclick = () => finish(1,`prompt → ${text}\nconfirm → false`);
-      go.textContent = "Отправить";
+      go.textContent = tr("Send");
       go.onclick = () => finish(2,`prompt → ${text}\nconfirm → true`);
     };
   }
-  log.textContent = "Журнал диалога";
+  log.textContent = tr("Journal of Dialogue");
   promptStep();
 }
 
@@ -103,7 +103,7 @@ function signalPanel(game) {
   };
   controls.innerHTML = `<div class="row"></div><pre></pre>`;
   const row = controls.querySelector(".row");
-  go.textContent = "Проверить";
+  go.textContent = tr("Check it out");
   function select(op) {
     for (const button of row.children) button.setAttribute("aria-pressed",button.textContent === op);
     controls.querySelector("pre").textContent = game.expression.replace("?",op);
@@ -119,14 +119,14 @@ function signalPanel(game) {
       lamp.className = actual ? "on" : "";
       const status = document.createElement("span");
       status.className = match ? "success" : "miss";
-      status.textContent = match ? "✓" : `нужно ${game.expected[i]}`;
+      status.textContent = match ? "✓" : `${tr("needle")} ${game.expected[i]}`;
       line.append(lamp,`${a} ${op} ${b} → ${actual}`,status);
       scene.append(line);
       if (!match) wrong.push(i+1);
     });
-    $("trace").textContent = `Совпало: ${game.inputs.length-wrong.length} / ${game.inputs.length}`;
+    $("trace").textContent = `${tr("Coincided")}: ${game.inputs.length-wrong.length} / ${game.inputs.length}`;
     go.onclick = () => {
-      if (wrong.length) $("feedback").textContent = `Посмотри на строку №${wrong[0]}. Попробуй другой оператор.`;
+      if (wrong.length) $("feedback").textContent = `${tr("Look at the line")} №${wrong[0]}. ${tr("Try another operator")}.`;
       else win();
     };
   }

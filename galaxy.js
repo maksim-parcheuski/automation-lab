@@ -12,9 +12,9 @@ let flight, selectedMission, dock, pinned;
 const modeKey = "qa-evolution:map";
 const paintKey = "qa-evolution:paint";
 const paints = [
-  ["Комета",0,"#ff856a","#9995ff"],["Мята",0,"#6be9ab","#259d9b"],
-  ["Пульсар",3,"#ef93ff","#b260fc"],["Солнце",10,"#ffda77","#ff9135"],
-  ["Полярная звезда",30,"#9cecff","#4d97ff"]
+  [tr("Comet"),0,"#ff856a","#9995ff"],[tr("Mint"),0,"#6be9ab","#259d9b"],
+  [tr("pulsar"),3,"#ef93ff","#b260fc"],[tr("Sunshine"),10,"#ffda77","#ff9135"],
+  [tr("Polaris"),30,"#9cecff","#4d97ff"]
 ];
 
 function renderHangar() {
@@ -28,7 +28,7 @@ function renderHangar() {
     $("ship").style.setProperty("--nose",nose);
     $("ship").style.setProperty("--fins",fins);
     [...rack.children].forEach((button,i)=>button.setAttribute("aria-pressed",index===i));
-    $("hangar").querySelector("summary").textContent = `Ангар · Ракета «${name}»`;
+    $("hangar").querySelector("summary").textContent = `${tr("Hangar")} · ${tr("Rocket")} «${name}»`;
   }
   paints.forEach(([name,cost,nose,fins],i)=>{
     const button = document.createElement("button");
@@ -80,9 +80,9 @@ function sendSignal() {
 }
 
 const routesQA = [
-  ["Первый полёт","Освой команды, найди ошибку и собери первую проверку.",["step","route","loop","color","probe","test","radar-edge"]],
-  ["Проверяю код ИИ","Поймай ошибки на радаре и напиши три проверки на JavaScript.",worlds.find(w=>w.track==="radar").ids],
-  ["Пишу на JavaScript","От переменных к собственным функциям и автоматическим проверкам.",["color","charge","rows","quotes","power","pair","threshold","formula","double","switchLight","powerUp","echo"]],
+  [tr("First flight"),tr("Master the commands, find the error and collect the first check."),["step","route","loop","color","probe","test","radar-edge"]],
+  [tr("Review AI code"),tr("Catch the errors on the radar and write three checks on the JavaScript."),worlds.find(w=>w.track==="radar").ids],
+  [tr("Write in JavaScript"),tr("From Variables to Own Functions and Automatic Verifications."),["color","charge","rows","quotes","power","pair","threshold","formula","double","switchLight","powerUp","echo"]],
   ...worlds.filter(w=>["git","browser"].includes(w.track)).map(w=>[w.title,w.description,w.ids])
 ];
 
@@ -100,7 +100,7 @@ function showItinerary() {
   el.replaceChildren();
   const assigned = assignedMissions(reply);
   const routes = [...routesQA];
-  if (assigned.length) routes.unshift(["Задания капитана","Для закрытой миссии сначала пройдём подготовку.",assigned]);
+  if (assigned.length) routes.unshift([tr("Captain’s assignments"),tr("For a closed mission, we'll get training first."),assigned]);
   for (const [title,description,ids] of routes) {
     const row = node("section");
     const next = ids.find(id=>!done(id));
@@ -110,13 +110,13 @@ function showItinerary() {
     bar.value = ids.filter(done).length;
     bar.setAttribute("aria-label",title);
     const list = node("details");
-    list.append(node("summary",`Все миссии · ${bar.value}/${bar.max}`));
+    list.append(node("summary",`${tr("All missions")} · ${bar.value}/${bar.max}`));
     for (const id of ids) {
       const button = lessonLink(id);
       button.onclick = () => launchRoute(title,ids,id);
       list.append(button);
     }
-    const label = !next ? "✓ Повторить" : start!==next ? "Подготовка" : bar.value ? "Продолжить" : "Начать";
+    const label = !next ? tr("✓ Replay") : start!==next ? tr("Preparation") : bar.value ? tr("Continue") : tr("Start");
     row.append(node("h2",title),node("span",description),bar,
       action(`${label} · ${byId.get(start).title} →`,()=>launchRoute(title,ids,start)),list);
     el.append(row);
@@ -129,6 +129,19 @@ function setMapMode(mode) {
   }
   if (mode==="space") drawSpace();
   if (mode==="route") showItinerary();
+}
+
+function planetButton(i,title,progress,caption) {
+  const [color,size,terrain] = planetStyles[i%planetStyles.length];
+  const planet = document.createElement("button");
+  planet.className = `planet ${terrain}`;
+  planet.style.setProperty("--tint",color);
+  planet.style.setProperty("--diameter",`${size}px`);
+  planet.style.setProperty("--delay",`${-i*.73}s`);
+  planet.style.setProperty("--progress",`${progress*360}deg`);
+  planet.innerHTML = `<span class="globe" aria-hidden="true"><i></i></span>
+    <span class="planetName">${title}</span><small>${caption}</small>`;
+  return planet;
 }
 
 function chartGalaxy() {
@@ -157,21 +170,14 @@ function chartGalaxy() {
   }
   renderHangar();
   worlds.forEach((world,i)=>{
-    const [color,size,terrain] = planetStyles[i%planetStyles.length];
     const {title,ids} = world;
     const count = ids.filter(done).length;
     const next = ids.find(id=>!done(id)) ?? ids[0];
     const required = prerequisite(next);
-    const planet = document.createElement("button");
-    planet.className = `planet ${terrain}`;
-    planet.style.setProperty("--tint",color);
-    planet.style.setProperty("--diameter",`${size}px`);
-    planet.style.setProperty("--delay",`${-i*.73}s`);
-    planet.style.setProperty("--progress",`${count/ids.length*360}deg`);
+    const planet = planetButton(i,title,count/ids.length,
+      required ? tr("Locked") : count===ids.length ? tr("✓ Completed") : `★ ${count}/${ids.length}`);
     planet.classList.toggle("locked",!!required);
     planet.classList.toggle("explored",count===ids.length);
-    planet.innerHTML = `<span class="globe" aria-hidden="true"><i></i></span>
-      <span class="planetName">${title}</span><small>${required ? "Закрыто" : count===ids.length ? "✓ Пройдено" : `★ ${count}/${ids.length}`}</small>`;
     const inspect = () => targetMission(next);
     planet.onpointerenter = event => {
       if (!pinned && event.pointerType==="mouse" && !flight) {
@@ -202,10 +208,10 @@ function targetMission(id,signal=false) {
   pinned = signal || !!required;
   const index = worlds.indexOf(world);
   [...$("planets").children].forEach((button,i)=>button.classList.toggle("target",i===index));
-  $("destination").textContent = `${signal ? "✦ Сигнал · " : ""}${world.title} / ${byId.get(id).name}`;
-  $("brief").textContent = required ? `Сначала пройди «${byId.get(required).title}» в мире «${worldAt(required).title}».`
+  $("destination").textContent = `${signal ? tr("✦ Signal · ") : ""}${world.title} / ${byId.get(id).name}`;
+  $("brief").textContent = required ? `${tr("First complete")} «${byId.get(required).title}» ${tr("in the world")} «${worldAt(required).title}».`
     : signal ? byId.get(id).title : world.description;
-  $("launch").textContent = required ? "К подготовке →" : "В полёт →";
+  $("launch").textContent = required ? tr("Preparation →") : tr("Launch →");
   $("launch").onclick = () => flyTo(reachableMission(id));
 }
 
@@ -270,8 +276,8 @@ function flyTo(id) {
   const arc = Math.max(0,Math.min(95,Math.min(ship.offsetTop,target.y)-20,Math.abs(dx)*.65));
   const duration = Math.min(1150,680+Math.hypot(dx,dy)*.55);
   $("galaxy").classList.add("flying");
-  $("brief").textContent = "Идём на посадку…";
-  $("launch").textContent = "Пропустить →";
+  $("brief").textContent = tr("Let's land…");
+  $("launch").textContent = tr("Skip →");
   $("launch").onclick = () => flight?.finish();
   $("planets").children[worlds.indexOf(worldAt(id))].scrollIntoView({block:"nearest"});
   tone(392);

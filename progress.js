@@ -13,7 +13,7 @@ function prerequisite(id) {
     (previous && !done(previous) ? previous : null);
 }
 function storageError(error) {
-  document.getElementById("storage").textContent = `Ошибка прогресса: ${error.message}`;
+  document.getElementById("storage").textContent = `${tr("The Progress Mistake")}: ${error.message}`;
 }
 function legacyProgress() {
   // These orders are frozen: older versions saved counts rather than lesson IDs.
@@ -25,7 +25,7 @@ function legacyProgress() {
   if (saved) {
     if (!valid(saved.robot,robot.length) || !valid(saved.sandbox,sandbox.length) ||
         !valid(saved.box,box.length) || (saved.box && !saved.sandbox)) {
-      throw new Error("Некорректные данные прогресса");
+      throw new Error(tr("Incorrect data on progress"));
     }
     return [...robot.slice(0,saved.robot),...sandbox.slice(0,saved.sandbox),...box.slice(0,saved.box)];
   }
@@ -35,12 +35,12 @@ function legacyProgress() {
     return [...robot.slice(0,previous.robot),...bonus.slice(0,previous.bonus)];
   }
   const old = Number(localStorage.getItem("qa-evolution:lab:v1"));
-  if (previous || !valid(old,6)) throw new Error("Не удалось прочитать старое сохранение");
+  if (previous || !valid(old,6)) throw new Error(tr("I couldn’t read the old preservation"));
   return [...robot.slice(0,3),...bonus].slice(0,old);
 }
 try {
   const ids = JSON.parse(localStorage.getItem(key)) ?? legacyProgress();
-  if (!Array.isArray(ids) || !ids.every(id => byId.has(id))) throw new Error("Неизвестные задания в сохранении");
+  if (!Array.isArray(ids) || !ids.every(id => byId.has(id))) throw new Error(tr("Unknown tasks in preservation"));
   ids.forEach(id => cleared.add(id));
 } catch (error) { storageError(error); }
 

@@ -5,22 +5,30 @@ function cancelRun() {
   activeRun?.abort();
 }
 
+function checkMessages() {
+  return {
+    missing:tr("Expected function"),
+    changed:tr("The input changed. Make an independent copy."),
+    same:tr("Return a new array, not the input.")
+  };
+}
+
 // Runs in a disposable worker inside an opaque-origin frame, never in the app.
 function runChecks() {
-  self.onmessage = async ({data:{source,fn,inputs,immutable},ports:[port]}) => {
+  self.onmessage = async ({data:{source,fn,inputs,immutable,messages},ports:[port]}) => {
     try {
       const solve = new Function(`"use strict";\n${source}\nreturn ${fn};`)();
-      if (typeof solve !== "function") throw new TypeError(`Нужна функция ${fn}`);
+      if (typeof solve !== "function") throw new TypeError(`${messages.missing} ${fn}`);
       const results = [];
       for (const input of inputs) {
         try {
           const initial = immutable && JSON.stringify(input);
           const result = await solve(input);
           if (immutable && JSON.stringify(input) !== initial) {
-            throw new Error("Изменились исходные данные. Создай независимую копию.");
+            throw new Error(messages.changed);
           }
           if (Array.isArray(input) && result === input) {
-            throw new Error("Верни новый массив, а не исходный.");
+            throw new Error(messages.same);
           }
           results.push({value:structuredClone(result)});
         } catch (error) {
@@ -41,7 +49,7 @@ function execute(source,game,signal) {
     frame.hidden = true;
     frame.setAttribute("sandbox","allow-scripts");
     const channel = new MessageChannel();
-    let timer = setTimeout(() => finish(null,"Не удалось запустить среду JavaScript. Повтори запуск."),10000);
+    let timer = setTimeout(() => finish(null,tr("Failed to launch Wednesday JavaScript. Re-start.")),10000);
     function finish(data,error) {
       clearTimeout(timer);
       channel.port1.close();
@@ -49,15 +57,15 @@ function execute(source,game,signal) {
       if (error) reject(new Error(error));
       else resolve(data);
     }
-    signal.addEventListener("abort",() => finish(null,"Запуск отменён"),{once:true});
+    signal.addEventListener("abort",() => finish(null,tr("Launch canceled")),{once:true});
     channel.port1.onmessage = ({data}) => {
       if (data === "ready") {
         clearTimeout(timer);
-        timer = setTimeout(() => finish(null,"Время вышло. Проверь циклы и незавершённые Promise."),2500);
+        timer = setTimeout(() => finish(null,tr("Time's up. Check cycles and unfinished Promise.")),2500);
       } else finish(data.results,data.error);
     };
     frame.onload = () => frame.contentWindow.postMessage({
-      source,fn:game.fn,inputs:game.tests.map(([input]) => input),immutable:game.immutable
+      source,fn:game.fn,inputs:game.tests.map(([input]) => input),immutable:game.immutable,messages:checkMessages()
     },"*",[channel.port2]);
     // Only the static runner is part of srcdoc. Student text travels through a port.
     frame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; connect-src 'none'">
@@ -66,7 +74,7 @@ function execute(source,game,signal) {
         try {
           const blob = new Blob([${JSON.stringify(`(${runChecks})();`)}],{type:"text/javascript"});
           const worker = new Worker(URL.createObjectURL(blob));
-          worker.onerror = event => port.postMessage({error:event.message || "Ошибка запуска Worker"});
+          worker.onerror = event => port.postMessage({error:event.message || "${tr("Launch error")} Worker"});
           worker.onmessage = event => {
             if (event.data !== "ready") return;
             worker.onmessage = null;
@@ -100,7 +108,7 @@ function highlight(source,preview) {
 function codeEditor(initial) {
   const wrapper = document.createElement("div");
   wrapper.className = "js-editor";
-  wrapper.innerHTML = `<pre aria-hidden="true"></pre><textarea aria-label="Код JavaScript" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>`;
+  wrapper.innerHTML = `<pre aria-hidden="true"></pre><textarea aria-label="${tr("Code")} JavaScript" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>`;
   controls.append(wrapper);
   const input = wrapper.querySelector("textarea");
   const preview = wrapper.querySelector("pre");
@@ -133,7 +141,7 @@ function describeValue(value) {
   return JSON.stringify(value,(_,item) => {
     if (typeof item === "bigint") return `${item}n`;
     if (item && typeof item === "object") {
-      if (visited.has(item)) return "[ссылка]";
+      if (visited.has(item)) return tr("[reference]");
       visited.add(item);
     }
     return item;
@@ -153,12 +161,12 @@ function studio(game) {
     try {
       if (input.value === game.starter) localStorage.removeItem(draftKey);
       else localStorage.setItem(draftKey,input.value);
-      note.textContent = input.value === game.starter ? "Исходный пример" : "Код сохранён в браузере";
+      note.textContent = input.value === game.starter ? tr("Example of reference") : tr("The code is saved in the browser");
     } catch (error) {
-      note.textContent = `Код не сохранён: ${error.message}`;
+      note.textContent = `${tr("Code not saved")}: ${error.message}`;
     }
   }
-  note.textContent = initial === game.starter ? "Исходный пример" : "Код восстановлен";
+  note.textContent = initial === game.starter ? tr("Example of reference") : tr("Code restored");
   input.addEventListener("input",saveDraft);
   input.onkeydown = event => {
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
@@ -189,19 +197,19 @@ function studio(game) {
   });
   function clearResults() {
     rows.forEach(row => row.textContent = "");
-    $("trace").textContent = "Вызов → ожидаемый результат";
+    $("trace").textContent = tr("A challenge → expectation");
     $("feedback").textContent = "";
   }
   clearResults();
   input.addEventListener("input",clearResults);
-  go.textContent = "▶ Запустить тесты";
+  go.textContent = tr("▶ Run tests");
   go.onclick = async () => {
     clearResults();
     const run = new AbortController();
     activeRun = run;
     go.disabled = true;
     input.readOnly = true;
-    $("trace").textContent = "Проверяем…";
+    $("trace").textContent = tr("Checking…");
     try {
       const results = await execute(input.value,game,run.signal);
       if (run.signal.aborted) return;
@@ -210,19 +218,19 @@ function studio(game) {
         const ok = !Object.hasOwn(result,"error") && matchesExpected(result.value,expected);
         rows[i].className = ok ? "success" : "miss";
         rows[i].textContent = ok ? "✓" : result.error !== undefined ?
-          `✗ ${result.error.slice(0,160)}` : `✗ Получено: ${describeValue(result.value).slice(0,100)}`;
+          `✗ ${result.error.slice(0,160)}` : `✗ ${tr("Got it")}: ${describeValue(result.value).slice(0,100)}`;
         return ok;
       });
-      $("trace").textContent = `Пройдено ${checks.filter(Boolean).length} из ${checks.length}`;
+      $("trace").textContent = `${tr("Completed")} ${checks.filter(Boolean).length} ${tr("of")} ${checks.length}`;
       if (checks.every(Boolean)) win();
       else {
         const failed = results.findIndex(result => Object.hasOwn(result,"error"));
-        $("feedback").textContent = failed < 0 ? "Сравни ответ функции с ожидаемым результатом в отмеченных строках." :
-          `Вызов №${failed+1} завершился ошибкой. ${results[failed].error.slice(0,160)}`;
+        $("feedback").textContent = failed < 0 ? tr("Compare the function response with the expected result in the marked lines.") :
+          `${tr("A challenge")} №${failed+1} ${tr("ended in error")}. ${results[failed].error.slice(0,160)}`;
       }
     } catch (error) {
       if (!run.signal.aborted) {
-        $("trace").textContent = "Проверка остановлена";
+        $("trace").textContent = tr("Check stopped");
         $("feedback").textContent = error.message;
       }
     } finally {

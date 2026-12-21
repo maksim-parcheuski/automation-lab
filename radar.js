@@ -2,129 +2,129 @@
 
 const radarCases = [
   {
-    topic:"radar-edge",name:"Порог",title:"Один лишний шаг",
-    lesson:"Проверка на границе отличает строгую проверку от нестрогой.",
-    intro:"Щит включается при заряде от 5. ИИ проверил 4 и 6. Найди один заряд, на котором неверный щит выдаст себя.",
+    topic:"radar-edge",name:tr("Thread"),title:tr("One extra step"),
+    lesson:tr("Border checks distinguish strict checks from non-strict checks."),
+    intro:tr("Shield is activated when charged from 5. AI checked in 4 and 6. Find one charge on which an incorrect shield will reveal itself."),
     inputs:[3,4,5,6,7],budget:1,expected:x=>x>=5,
-    bugs:[["Исключили порог: x > 5",x=>x>5]],
-    hint:"Что происходит ровно на пороге?",win:"Только 5 отличает > от >=. Проверки по обе стороны без самой границы пропустили ошибку.",
-    discuss:"Если порог поменяется на 10, какие три значения ты выберешь и почему?"
+    bugs:[[tr("We've ruled out the threshold: x > 5"),x=>x>5]],
+    hint:tr("What's going on right on the doorstep?"),win:tr("Only 5 distinguish > from >=. Checks on both sides without the border itself missed a mistake."),
+    discuss:tr("If the threshold changes to 10, What three values will you choose and why?")
   },
   {
-    topic:"radar-band",name:"Коридор",title:"Два края шлюза",
-    lesson:"У диапазона две границы. Проверка середины не ловит ошибки на краях.",
-    intro:"Шлюз пропускает числа от 2 до 6 включительно. У двух версий разные поломки. Потрать не больше двух сигналов.",
+    topic:"radar-band",name:tr("corridor"),title:tr("Two edges of the lock"),
+    lesson:tr("The range has two boundaries. Checking the middle doesn't catch a mistake on the edges."),
+    intro:tr("Gateway misses numbers from 2 before 6 inclusively. Two versions have different breakdowns. Spending no more than two signals."),
     inputs:[1,2,3,4,5,6,7],budget:2,expected:x=>x>=2 && x<=6,
-    bugs:[["Нижняя граница исключена",x=>x>2 && x<=6],["Верхняя граница исключена",x=>x>=2 && x<6]],
-    hint:"Одна поломка на входе, другая — на выходе.",win:"Обе границы важны. В реальном наборе добавь соседние значения за пределами диапазона.",
-    discuss:"Какой баг обнаружит 7, но пропустят оба выбранных теста?"
+    bugs:[[tr("Lower boundary excluded"),x=>x>2 && x<=6],[tr("Upper boundary excluded"),x=>x>=2 && x<6]],
+    hint:tr("One break at the entrance, the other at the exit."),win:tr("The boundaries are important. In the real set, add neighbouring values outside the range."),
+    discuss:tr("What bug will detect 7, but miss both of the selected tests?")
   },
   {
-    topic:"radar-type",name:"Двойник",title:"Два одинаковых нуля",
-    lesson:"Похожие записи могут представлять значения разных типов.",
-    intro:"Открыть замок должно только число 0. Одна версия сравнивает через ==, вторая принимает любое число. Выбери два сигнала.",
+    topic:"radar-type",name:tr("Twin"),title:tr("Two identical zeros"),
+    lesson:tr("Similar records can represent different types of values."),
+    intro:tr("The lock must be opened only by a number 0. One version compares through ==, The second one accepts any number. Choose two signals."),
     inputs:[0,"0",1,"1",null],budget:2,expected:x=>x===0,
-    bugs:[["Нестрогое сравнение: x == 0",x=>x==0],["Проверили только тип",x=>typeof x==="number"]],
-    hint:"Нужны строка, похожая на ноль, и число, которое не равно нулю.",win:"Строка «0» разоблачает приведение типов. Число 1 ловит проверку только типа.",
-    discuss:"Что произойдёт, если передать false в каждую версию?"
+    bugs:[[tr("A loose comparison: x == 0"),x=>x==0],[tr("Only the type was checked"),x=>typeof x==="number"]],
+    hint:tr("You need a string like zero and a number that is not zero."),win:tr("The string '0' catches type coercion. The number 1 catches a check that looks only at the type."),
+    discuss:tr("What happens if you pass it on false every version?")
   },
   {
-    topic:"radar-pair",name:"Датчики",title:"Слепая зона",
-    lesson:"Для двух условий полезно изменять каждый вход независимо.",
-    intro:"Запуск разрешён, когда оба датчика равны 1. Один автопилот видит только левый, второй — только правый. Третий использует ИЛИ.",
+    topic:"radar-pair",name:tr("Sensors"),title:tr("Blind spot"),
+    lesson:tr("For two conditions, it is useful to change each input independently."),
+    intro:tr("Launch is allowed when both sensors are equal 1. One autopilot sees only the left, the second only the right. The third one uses OR."),
     inputs:[[0,0],[1,1],[1,0],[0,1]],budget:2,expected:([a,b])=>!!(a && b),
-    bugs:[["Смотрит только налево",([a])=>!!a],["Смотрит только направо",([,b])=>!!b],["ИЛИ вместо И",([a,b])=>!!(a || b)]],
-    hint:"Когда датчики согласны, все реализации отвечают одинаково.",win:"Две смешанные пары ловят сразу три дефекта. Зелёные проверки [0,0] и [1,1] не отличили бы ни одного.",
-    discuss:"Какие версии всё ещё прошли бы, если оставить только [1,0]?"
+    bugs:[[tr("Looks only left"),([a])=>!!a],[tr("Looks just to the right"),([,b])=>!!b],[tr("Or instead of and"),([a,b])=>!!(a || b)]],
+    hint:tr("When sensors agree, all implementations respond in the same way."),win:tr("Two mixed pairs catch three defects at once. Green checks [0,0] and [1,1] I wouldn't tell a single one."),
+    discuss:tr("What versions would still pass if only [1,0]?")
   },
   {
-    topic:"radar-zero",name:"Запас",title:"ИИ потерял ноль",
-    lesson:"Ложное значение и отсутствие значения — разные ситуации.",
-    intro:"Верни число импульсов как есть. Только null и undefined замени на 3. ИИ предложил x || 3. В других версиях забыли один из случаев отсутствия.",
+    topic:"radar-zero",name:tr("Backup"),title:tr("AI has lost zero"),
+    lesson:tr("False meaning and lack of meaning are different situations."),
+    intro:tr("Return the number of impulses as is. Only null and undefined substitute 3. AI suggested x || 3. In other versions, one of the absences was forgotten."),
     inputs:[3,undefined,0,1,null,9],budget:3,expected:x=>x??3,
-    bugs:[["x || 3",x=>x||3],["Только для null",x=>x===null ? 3 : x],["Только для undefined",x=>x===undefined ? 3 : x]],
-    hint:"Проверь выключенный двигатель и оба варианта отсутствующего сигнала.",win:"Ноль — команда не делать импульсы. Условие ?? сохраняет её.",
-    discuss:"Какой тест защитит от замены ?? на || при следующем рефакторинге?"
+    bugs:[["x || 3",x=>x||3],[tr("Only for null"),x=>x===null ? 3 : x],[tr("Only for undefined"),x=>x===undefined ? 3 : x]],
+    hint:tr("Check the engine switched off and both variants of the missing signal."),win:tr("Zero - command not to make impulses. Condition? preserves."),
+    discuss:tr("Which test protects against replacement? on || next-refactor?")
   },
   {
-    topic:"radar-sort",name:"Порядок",title:"Мнимый порядок",
-    lesson:"Данные должны отличать правильную сортировку от похожих алгоритмов.",
-    intro:"Сортируем числа по возрастанию, сохраняя повторы. Одним массивом поймай три дефекта. Сравниваем весь результат, а не только длину.",
+    topic:"radar-sort",name:tr("All right"),title:tr("The imaginary order"),
+    lesson:tr("Data must distinguish the correct sorting from similar algorithms."),
+    intro:tr("Sort numbers by ascending, saving repetitions. In one array, catch three defects. Comparing the whole result, not just the length."),
     inputs:[[1,2,3],[10,2],[2,2,10],[10,2,2],[3,2,1]],budget:1,
     expected:a=>[...a].sort((a,b)=>a-b),
-    bugs:[["Сравнили строки",a=>[...a].sort()],["Удалили повторы",a=>[...new Set(a)].sort((a,b)=>a-b)],["Не сортировали",a=>a]],
-    hint:"Нужны одновременно повтор, неправильный исходный порядок и разная длина записи чисел.",
-    win:"Один удачный пример проверил три свойства. Отдельные тесты всё ещё полезны для точной диагностики.",
-    discuss:"Почему массив [2,2,10] не поймает отсутствие сортировки?"
+    bugs:[[tr("Comparison of lines"),a=>[...a].sort()],[tr("Deleted replays"),a=>[...new Set(a)].sort((a,b)=>a-b)],[tr("Not sorted"),a=>a]],
+    hint:tr("You need to repeat at the same time, incorrect initial order and different length of writing numbers."),
+    win:tr("One successful example tested three properties. Separate tests are still useful for accurate diagnosis."),
+    discuss:tr("Why the array [2,2,10] will not catch the lack of sorting?")
   },
   {
-    topic:"radar-state",name:"Память",title:"След прошлого запуска",
-    lesson:"Последовательность действий находит ошибки, невидимые в одном состоянии.",
-    intro:"Счётчик стартует с 0. «+» прибавляет 1, «R» сбрасывает в 0. Проверь итог одной последовательности. Дефекты: игнорируют сброс или останавливаются после него.",
+    topic:"radar-state",name:tr("Memory"),title:tr("Trace of the last launch"),
+    lesson:tr("A sequence of actions finds errors that are invisible in one state."),
+    intro:tr("The counter starts at 0. + adds 1 and R resets it to 0. Find one sequence that exposes both bugs: ignoring a reset and freezing after a reset."),
     inputs:["+","R","++R","R+","++R+"],budget:1,expected:s=>s.split("R").at(-1).length,
-    bugs:[["Сброс пропущен",s=>s.replaceAll("R","").length],["После сброса завис",s=>s.includes("R") ? 0 : s.length]],
-    hint:"Накопи заряд до сброса и попробуй добавить заряд после него.",win:"На ++R+ ожидается 1. Без сброса получится 3, при зависании — 0.",
-    discuss:"Как проверить состояние сразу после сброса, не дожидаясь последнего действия?"
+    bugs:[[tr("Reset missed"),s=>s.replaceAll("R","").length],[tr("After the discharge, it hovered"),s=>s.includes("R") ? 0 : s.length]],
+    hint:tr("Accumulate the charge before the reset and try to add the charge after it."),win:tr("Nana ++R+ expected 1. You can't reset it 3, hovering — 0."),
+    discuss:tr("How to check the condition immediately after the reset, without waiting for the last action?")
   },
   {
-    topic:"radar-final",name:"Комбо",title:"Три сигнала на пять поломок",
-    lesson:"Минимальный набор ищет различия в поведении, а не просто запускает код.",
-    intro:"Доступны только целые числа от 1 до 5 включительно. Подбери до трёх проверок. Внутри диапазона есть особый случай — дробь.",
+    topic:"radar-final",name:tr("combo"),title:tr("Three signals for five breakdowns"),
+    lesson:tr("Minimum Set Looks for Behavior Differences, Not Just Runs Code."),
+    intro:tr("Only integers from 1 before 5 inclusively. Pick up to three checks. Inside the range there is a special case - a fraction."),
     inputs:[0,1,2,2.5,3,4,5,6],budget:3,expected:x=>Number.isInteger(x) && x>=1 && x<=5,
-    bugs:[["Забыли 1",x=>Number.isInteger(x)&&x>1&&x<=5],["Забыли 5",x=>Number.isInteger(x)&&x>=1&&x<5],
-      ["Пропустили дробь",x=>x>=1&&x<=5],["Принимают только чётные",x=>Number.isInteger(x)&&x>=1&&x<=5&&x%2===0],
-      ["Всегда разрешают",()=>true]],
-    hint:"Два края и один недопустимый сигнал между ними.",win:"Все пять известных поломок пойманы. Это не доказательство отсутствия других ошибок. Придумай шестую для капитана.",
-    discuss:"Придумай ошибочную реализацию, которая проходит твой набор. Какой тест её разоблачит?"
+    bugs:[[tr("Forgotten 1"),x=>Number.isInteger(x)&&x>1&&x<=5],[tr("Forgotten 5"),x=>Number.isInteger(x)&&x>=1&&x<5],
+      [tr("Missed the fraction"),x=>x>=1&&x<=5],[tr("Only even ones are accepted"),x=>Number.isInteger(x)&&x>=1&&x<=5&&x%2===0],
+      [tr("Always allowed"),()=>true]],
+    hint:tr("Two edges and one inappropriate signal between them."),win:tr("All five known breakdowns caught. This is not proof of the absence of other errors. Find a sixth for the captain."),
+    discuss:tr("Come up with a flawed implementation that passes your set. Which test will expose her?")
   }
 ];
 
 const radarCode = [
   {
-    topic:"radar-counter",name:"Счётчик",title:"Тест, который всегда зелёный",
-    lesson:"Преврати требование в проверку перехода между двумя состояниями.",
-    intro:"После одного клика счётчик увеличивается ровно на 1. Проверка ИИ пропускает двойной клик. Исправь verify: true только для верного результата.",
+    topic:"radar-counter",name:tr("Counter"),title:tr("A test that's always green"),
+    lesson:tr("Turn the requirement into a transition test between two states."),
+    intro:tr("After one click, the counter increases exactly by 1. AI checker misses double-click. Fix it verify: true just for the right result."),
     fn:"verify",starter:`function verify({before, after}) {
   return after > before;
 }`,
     tests:[[{before:0,after:1},true],[{before:4,after:5},true],[{before:1,after:3},false],
       [{before:2,after:2},false],[{before:0,after:"1"},false]],
-    hint:"Сравни after с before + 1. Проверь и тип через ===.",
-    win:"Ты поймал лишнее увеличение, отсутствие изменения и строку вместо числа.",
-    discuss:"Если проверять только after === 1, при каком начальном состоянии тест будет ошибаться?"
+    hint:tr("Comparison after s before + 1. Check and type through ===."),
+    win:tr("You caught an extra magnification, no change, and a string instead of a number."),
+    discuss:tr("If only we could check after === 1, In what initial state will the test be wrong?")
   },
   {
-    topic:"radar-text",name:"Статус",title:"«Не готов» — тоже «готов»?",
-    lesson:"Частичное совпадение текста иногда скрывает противоположный смысл.",
-    intro:"Принимай только статус «готов», не учитывая регистр и пробелы по краям. ИИ ищет подстроку. Прогони код и найди ложный успех.",
+    topic:"radar-text",name:tr("Status"),title:tr("Does 'not ready' count as 'ready'?"),
+    lesson:tr("The partial coincidence of the text sometimes hides the opposite meaning."),
+    intro:tr("Accept only 'ready', ignoring case and surrounding spaces. The AI checks for a substring. Run the code and find a false positive."),
     fn:"verify",starter:`function verify(text) {
-  return text.toLowerCase().includes("готов");
+  return text.toLowerCase().includes("ready");
 }`,
-    tests:[["готов",true],[" ГОТОВ ",true],["Не готов",false],["готовится",false],["",false]],
-    hint:"trim() убирает крайние пробелы, toLowerCase() приводит к нижнему регистру. Сравни весь результат.",
-    win:"Проверка не путает успешное завершение с ожиданием. В Playwright различай toHaveText и toContainText.",
-    discuss:"Когда проверка подстроки будет полезнее полного совпадения?"
+    tests:[["ready",true],[" READY ",true],["Not ready",false],["already",false],["",false]],
+    hint:tr("trim() removes extreme gaps, toLowerCase() lowercase. Compare the whole result."),
+    win:tr("Checking does not confuse successful completion with waiting. V Playwright distinguish toHaveText and toContainText."),
+    discuss:tr("When the check of the substring will be more useful than a complete match?")
   },
   {
-    topic:"radar-list",name:"Финал",title:"Одинаковая длина, разные грузы",
-    lesson:"Проверяй состав, порядок и количество элементов, а не одно свойство коллекции.",
-    intro:"Два массива числовых ID должны совпасть по порядку, включая повторы. Исправь тест, который сравнивает только длину. Входы менять нельзя.",
+    topic:"radar-list",name:tr("Final challenge"),title:tr("Same length, different loads"),
+    lesson:tr("Check the composition, order and number of items, not a single property of the collection."),
+    intro:tr("Two arrays of numbers ID shall be in order, including repetitions. Fix a test that only compares length. You can't change the entrances."),
     fn:"verify",immutable:true,starter:`function verify({expected, actual}) {
   return actual.length === expected.length;
 }`,
     tests:[[{expected:[3,7],actual:[3,7]},true],[{expected:[3,7],actual:[7,3]},false],
       [{expected:[2,2],actual:[2,9]},false],[{expected:[4],actual:[4,1]},false],
       [{expected:[],actual:[]},true],[{expected:[5,6],actual:[5]},false]],
-    hint:"Сохрани проверку длины. Добавь через && вызов actual.every((id, i) => id === expected[i]).",
-    win:"Теперь тест отклоняет подмену, перестановку, лишние и недостающие элементы. Ты проверил собственную проверку.",
-    discuss:"Если порядок больше не важен, как сравнить массивы без потери повторов и изменения входов?"
+    hint:tr("Save the length check. Add it through && challenge actual.every((id, i) => id === expected[i])."),
+    win:tr("Now the test rejects the substitution, permutation, unnecessary and missing elements. You checked your own check."),
+    discuss:tr("If order is no longer important, how to compare arrays without losing repetitions and changing inputs?")
   }
 ];
 
 addWorkshop({
-  title:"Радар ошибок",track:"radar",icon:"◎",badge:"Охотник за багами",
-  description:"Выбери минимум тестов, которые отличат сломанные версии от верной",
-  guide:"https://stryker-mutator.io/docs/",example:"Измени одно условие в учебной версии программы. Если тесты всё ещё зелёные, проверь данные и ожидания.",
+  title:tr("Bug radar"),track:"radar",icon:"◎",badge:tr("Bug hunter"),
+  description:tr("Choose the minimum test that distinguishes broken versions from true ones"),
+  guide:"https://stryker-mutator.io/docs/",example:tr("Change one condition in the study version of the program. If the tests are still green, check the data and expectations."),
   items:[...radarCases.map(game=>({...game,interact:bugRadar})),...radarCode].map(game=>({...game,doc:""}))
 });
 
@@ -158,7 +158,7 @@ function bugRadar(game) {
   const grid = node("div");
   grid.className = "scanner";
   const targets = game.bugs.map((_,i)=>{
-    const target = node("div",`◌ Версия ${i+1} · нет данных`);
+    const target = node("div",`◌ ${tr("Version")} ${i+1} · ${tr("no data")}`);
     grid.append(target);
     return target;
   });
@@ -172,14 +172,14 @@ function bugRadar(game) {
       button.setAttribute("aria-pressed",selected.has(i));
       button.disabled = !selected.has(i) && selected.size===game.budget;
     });
-    expected.textContent = selected.size ? [...selected].map(i=>`${radarValue(game.inputs[i])} → ${radarValue(game.expected(game.inputs[i]))}`).join("\n") : "Выбери вход → увидишь ожидание";
-    $("trace").textContent = `Сигналы: ${selected.size} / ${game.budget} · Нажми повторно, чтобы убрать`;
+    expected.textContent = selected.size ? [...selected].map(i=>`${radarValue(game.inputs[i])} → ${radarValue(game.expected(game.inputs[i]))}`).join("\n") : tr("Choose the entrance → You'll see");
+    $("trace").textContent = `${tr("Signals")}: ${selected.size} / ${game.budget} · ${tr("Press again to remove")}`;
     go.disabled = !selected.size;
     $("feedback").textContent = "";
     targets.forEach((target,i)=>{
       dots[i].className = "";
       target.className = "";
-      target.textContent = `◌ Версия ${i+1} · ждёт сканирования`;
+      target.textContent = `◌ ${tr("Version")} ${i+1} · ${tr("scanner")}`;
     });
   }
   game.inputs.forEach((input,i)=>signals.append(action(radarValue(input),()=>{
@@ -187,19 +187,19 @@ function bugRadar(game) {
     else selected.add(i);
     update();
   })));
-  go.textContent = "◎ Сканировать";
+  go.textContent = tr("◎ Scan");
   go.onclick = ()=>{
     const hits = scanVersions(game,selected);
     hits.forEach((hit,i)=>{
       dots[i].className = hit ? "found" : "unknown";
       targets[i].className = hit ? "caught" : "missed";
       targets[i].textContent = hit ?
-        `✓ ${hit.name}\n${radarValue(hit.input)} → ${radarValue(hit.actual)} вместо ${radarValue(hit.expected)}` :
-        `○ Версия ${i+1} прошла все выбранные тесты`;
+        `✓ ${hit.name}\n${radarValue(hit.input)} → ${radarValue(hit.actual)} ${tr("instead")} ${radarValue(hit.expected)}` :
+        `○ ${tr("Version")} ${i+1} ${tr("passed all the selected tests")}`;
     });
-    $("trace").textContent = `Обнаружено: ${hits.filter(Boolean).length} / ${hits.length}`;
+    $("trace").textContent = `${tr("Found")}: ${hits.filter(Boolean).length} / ${hits.length}`;
     if (hits.every(Boolean)) win();
-    else $("feedback").textContent = "Есть незамеченные дефекты. Сними лишний сигнал и попробуй другой.";
+    else $("feedback").textContent = tr("There are undetected defects. Remove the signal and try another one.");
   };
   update();
 }

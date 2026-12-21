@@ -2,8 +2,8 @@
 
 const orbitLessons = [
   {
-    id:"callback",name:"Вызов",title:"По команде, не раньше",mode:"javascript",
-    intro:"Пульт сам вызывает переданную функцию с числом n. Сейчас ему передали результат вызова. Исправь последнюю строку.",
+    id:"callback",name:tr("A challenge"),title:tr("On command, not before"),mode:"javascript",
+    intro:tr("The remote itself calls the transmitted function with the number n. He has now been handed the result of the call. Correct the last line."),
     fn:"launch",starter:`function launch(n) {
   function onReady(callback) {
     return callback(n);
@@ -12,64 +12,64 @@ const orbitLessons = [
   return onReady(ignite(n));
 }`,
     tests:[[0,1],[3,4],[9,10]],
-    hint:"Передай в onReady саму функцию ignite, без скобок.",
-    win:"Callback — функция, которую вызывают из другой функции. Здесь вызов синхронный: callback сам по себе не означает задержку."
+    hint:tr("Pass it in onReady function ignite, bracketless."),
+    win:tr("Callback — function that is called from another function. Here's a synchronized call: callback in itself does not mean a delay.")
   },
   {
-    id:"countdown",name:"Таймер",title:"Обратный отсчёт",
-    intro:"Модель часов делает по одному шагу в секунду. Выбери повторяющийся таймер и запусти отсчёт с трёх до нуля.",
-    hint:"setTimeout вызовет tick один раз. setInterval будет повторять вызов, пока его не остановят.",
-    win:"Интервал нужно остановить через clearInterval. В реальном браузере задержка — не гарантия точного времени."
+    id:"countdown",name:tr("Timer"),title:tr("Countdown"),
+    intro:tr("The watch model takes one step per second. Select a repeat timer and start counting from three to zero."),
+    hint:tr("setTimeout trigger tick once. setInterval He will continue the call until he is stopped."),
+    win:tr("The interval must be stopped through clearInterval. In a real browser, latency is not a guarantee of accurate time.")
   },
   {
-    id:"settle",name:"Обещание",title:"Кто успел первым?",
-    intro:"Отправь сигнал готовности через resolve, затем попробуй отменить его через reject. Посмотри, что будет с состоянием Promise.",
-    hint:"Если первый сигнал был reject, начни заново через ↺. Изменить уже принятое решение нельзя.",
-    win:"Первый вызов с обычным значением завершил Promise. Последующий reject уже ничего не изменил."
+    id:"settle",name:tr("Promise"),title:tr("Who's the first one?"),
+    intro:tr("Send the alert through resolve, Then try to cancel it through reject. See what happens to the state Promise."),
+    hint:tr("If the first signal was reject, start over ↺. It is not possible to change the decision already made."),
+    win:tr("The first call with the usual value completed Promise. Subsequent reject I've changed nothing.")
   },
   {
-    id:"chain",name:"Цепь",title:"Потерянный заряд",mode:"javascript",
-    intro:"Первый обработчик удваивает заряд, второй прибавляет один. Почему в конце NaN? Верни потерянное значение.",
+    id:"chain",name:tr("Chain"),title:tr("Lost charge"),mode:"javascript",
+    intro:tr("The first handler doubles the charge, the second adds one. Why at the end NaN? Return the lost value."),
     fn:"supply", starter:`function supply(n) {
   return Promise.resolve(n)
     .then(x => { x * 2; })
     .then(x => x + 1);
 }`,
     tests:[[0,1],[4,9],[10,21]],
-    hint:"В фигурных скобках нужен явный return. Без него следующий then получает undefined.",
-    win:"Внутри then важен результат обработчика. Следующее звено получает именно его."
+    hint:tr("In brackets need a clear bracket return. Without him, the next one then receiver undefined."),
+    win:tr("Inside then processor's output. The next link gets exactly him.")
   },
   {
-    id:"recover",name:"Резерв",title:"Резервный канал",mode:"javascript",
-    intro:"При потере сигнала верни строку «резерв». При успехе сохрани «связь». Сейчас обработчик ошибки сам ничего не возвращает.",
+    id:"recover",name:tr("Reserve"),title:tr("Standby channel"),mode:"javascript",
+    intro:tr("Return 'backup' on signal loss. Keep 'connected' on success. The error handler currently returns nothing."),
     fn:"channel",starter:`function channel(online) {
   const link = online
-    ? Promise.resolve("связь")
-    : Promise.reject(new Error("нет сети"));
+    ? Promise.resolve("connected")
+    : Promise.reject(new Error("offline"));
   return link.catch(() => {});
 }`,
-    tests:[[true,"связь"],[false,"резерв"]],
-    hint:"Напиши внутри catch: () => 'резерв'. В этой модели есть только одна ожидаемая ошибка.",
-    win:"Значение из catch восстанавливает цепочку. В автотесте обрабатывай только ожидаемый сбой, не скрывай остальные ошибки."
+    tests:[[true,"connected"],[false,"backup"]],
+    hint:tr("Use () => 'backup' inside catch. This model has only one expected error."),
+    win:tr("Meaning of catch chain-restore. In the auto test, process only the expected failure, do not hide the remaining errors.")
   },
   {
-    id:"queue",name:"Очередь",title:"Собери порядок событий",
-    intro:"Нажми на буквы в порядке появления в консоли. Сначала выполняется обычный код. Кто дальше: Promise или таймер?",
-    hint:"Синхронные A и D идут первыми. Затем микрозадача C, затем таймер B.",
-    win:"Обработчик then попадает в очередь микрозадач. Когда текущий код закончен, она обрабатывается до задачи таймера."
+    id:"queue",name:tr("queue"),title:tr("Put things in order"),
+    intro:tr("Click on the letters in order of appearance in the console. First, the normal code is executed. Who's next: Promise timer?"),
+    hint:tr("Synchronous A and D go first. Then the microtask C, timer B."),
+    win:tr("Processor then queuing up microtasks. When the current code is finished, it is processed to the timer task.")
   },
   {
-    id:"parallel",name:"Запуск",title:"Уложись в три секунды",
-    intro:"Проверки антенны и двигателя независимы. Выбери схему, в которой обе завершаются не позже третьей секунды. На шкале — модель времени.",
-    hint:"Сначала запусти обе операции. Promise.all ждёт их результаты вместе.",
-    win:"При параллельном старте длительность задаёт более долгая операция. Если одна завершится ошибкой, Promise.all отклонится, но не отменит другую."
+    id:"parallel",name:tr("Launch"),title:tr("Stay in three seconds"),
+    intro:tr("Engine and antenna checks are independent. Choose a circuit in which both are completed no later than the third second. On a scale, a time model."),
+    hint:tr("Start both operations first. Promise.all They're waiting for results together."),
+    win:tr("With a parallel start, the duration is given by a longer operation. If one ends in a mistake, Promise.all will deviate, but will not cancel another.")
   },
   {
-    id:"bridge",name:"Мост",title:"Переведи сигнал в Promise",mode:"javascript",
-    intro:"Старый радар отдаёт ответ в callback. Внутри Promise передай ошибку в reject, а значение — в resolve. При ошибке ожидаем «сбой».",
+    id:"bridge",name:tr("Bridge"),title:tr("Transfer the signal to Promise"),mode:"javascript",
+    intro:tr("The old radar uses a callback. Inside the Promise, pass errors to reject and values to resolve. On error, expect 'failure'."),
     fn:"radar",starter:`function radar(n) {
   function read(cb) {
-    if (n < 0) cb(new Error("сбой"));
+    if (n < 0) cb(new Error("failure"));
     else cb(null, n);
   }
   return new Promise((resolve, reject) => {
@@ -78,24 +78,24 @@ const orbitLessons = [
     });
   }).catch(err => err.message);
 }`,
-    tests:[[7,7],[0,0],[-1,"сбой"]],
-    hint:"Перед resolve(value) добавь строку if (err) return reject(err);",
-    win:"Теперь обе ветки callback преобразованы: данные завершают Promise успешно, ошибка отклоняет его."
+    tests:[[7,7],[0,0],[-1,"failure"]],
+    hint:tr("Before resolve(value) add a line if (err) return reject(err);"),
+    win:tr("Now both branches callback Transformed: Data completes Promise Successfully, the error dismisses it.")
   },
   {
-    id:"awaitSignal",name:"Ожидание",title:"Забытый await",mode:"javascript",
-    intro:"ИИ сравнил Promise со строкой. Исправь одну строку, чтобы результат был true только при ответе «OK».",
+    id:"awaitSignal",name:tr("Waiting"),title:tr("Forgotten await"),mode:"javascript",
+    intro:tr("AI compared Promise linearly. Correct one line so that the result is true only in response «OK»."),
     fn:"ready",starter:`async function ready(text) {
   const reply = Promise.resolve(text);
   return reply === "OK";
 }`,
     tests:[["OK",true],["WAIT",false],["",false]],
-    hint:"Поставь await перед Promise.resolve(text). Тогда reply будет строкой.",
-    win:"Отрицательные проверки были зелёными даже без await. Положительный тест выявил ошибку."
+    hint:tr("Put it down await beforehand Promise.resolve(text). Then reply line."),
+    win:tr("Negative checks were green, even without a negative check await. A positive test revealed an error.")
   },
   {
-    id:"fault",name:"Сбой",title:"Узнай свою ошибку",mode:"javascript",
-    intro:"Ошибка радара должна быть и экземпляром RadarError, и обычной Error. Добавь наследование к объявлению класса.",
+    id:"fault",name:tr("Failure"),title:tr("Find out your mistake"),mode:"javascript",
+    intro:tr("The radar error must also be an instance RadarError, regular Error. Add Inheritance to Class Advertising."),
     fn:"classify",starter:`class RadarError {}
 function classify(failed) {
   const err = failed
@@ -105,50 +105,50 @@ function classify(failed) {
           err instanceof Error];
 }`,
     tests:[[true,[true,true]],[false,[false,true]]],
-    hint:"Измени первую строку на class RadarError extends Error {}.",
-    win:"Наследование позволяет отдельно обработать знакомый сбой, сохраняя общий тип Error."
+    hint:tr("Change the first line to class RadarError extends Error {}."),
+    win:tr("Inheritance allows you to separately handle a familiar failure, while maintaining a common type Error.")
   },
   {
-    id:"landing",name:"Посадка",title:"Успей поймать отказ",mode:"javascript",
-    intro:"Отклонённый Promise уходит из try раньше, чем срабатывает catch. Дождись ответа внутри try. Сохрани отметку из finally.",
+    id:"landing",name:tr("Landing"),title:tr("Catch the rejection"),mode:"javascript",
+    intro:tr("Rejected Promise leave try before it works catch. Wait for an answer inside try. Save the mark from finally."),
     fn:"land",starter:`async function land(ok) {
   const events = [];
   try {
     const task = ok ? Promise.resolve()
-      : Promise.reject(new Error("ветер"));
+      : Promise.reject(new Error("wind"));
     return task.then(() => events);
   } catch (err) {
     events.push(err.message);
   } finally {
-    events.push("стоп");
+    events.push("stop");
   }
   return events;
 }`,
-    tests:[[true,["стоп"]],[false,["ветер","стоп"]]],
-    hint:"Замени строку return task.then(...) на await task; Оставь return events в конце функции.",
-    win:"await превратил отклонение в исключение внутри try. Блок finally выполнился и при успехе, и при ошибке."
+    tests:[[true,["stop"]],[false,["wind","stop"]]],
+    hint:tr("Replace the line return task.then(...) on await task; Leave it return events end-of-function."),
+    win:tr("await Turned deviation into an exception inside try. Block finally It was accomplished with success and with error.")
   },
   {
-    id:"allSignals",name:"Финал",title:"Собери телеметрию",mode:"javascript",
-    intro:"Каждый сигнал приходит как Promise. Дождись всех и верни массив удвоенных чисел в исходном порядке. Пустая партия тоже допустима.",
+    id:"allSignals",name:tr("Final challenge"),title:tr("Gather telemetry"),mode:"javascript",
+    intro:tr("Every signal comes as Promise. Wait for everyone and return the array of doubled numbers in the original order. An empty batch is also permissible."),
     fn:"telemetry",starter:`async function telemetry(values) {
   const tasks = values.map(async n => n * 2);
-  // Собери ответы
+  // Collect the responses
 }`,
     tests:[[[4,1,0],[8,2,0]],[[3,-1,3],[6,-2,6]],[[],[]]],
-    hint:"Применяй Promise.all к массиву tasks и верни его результат. Один await перед массивом не ждёт его элементы.",
-    win:"Promise.all сохранил порядок входных задач. Объясни ментору, почему await values.map(async …) сам по себе не даёт массив ответов."
+    hint:tr("Apply Promise.all massif tasks And give it back. One await There are no elements waiting in front of the array."),
+    win:tr("Promise.all Maintained the order of input tasks. Explain to the mentor why await values.map(async …) It doesn't give you an array of answers.")
   }
 ];
 lessons.push(...orbitLessons);
-worlds.push({title:"Орбита",engine:"orbit",icon:"☄",description:"Асинхронные сигналы, очереди и обработка ошибок",ids:orbitLessons.map(g=>g.id)});
+worlds.push({title:tr("Orbit"),engine:"orbit",icon:"☄",description:tr("Asynchronous signals, queues and error handling"),ids:orbitLessons.map(g=>g.id)});
 skills.push(
-  ["Асинхронность",["callback","countdown","settle","chain","queue","parallel","bridge","awaitSignal","allSignals"],"Using_promises",
-    "Перед проверкой результата дождись действия. Независимые запросы можно запустить вместе, но не запускай второй до первого, если ему нужен ответ первого."],
-  ["Обработка ошибок",["recover","fault","landing"],"Control_flow_and_error_handling",
-    "Проверь, что при отказе сервис вернул именно ожидаемую ошибку. Очистку данных помести в finally."]
+  [tr("asynchronicity"),["callback","countdown","settle","chain","queue","parallel","bridge","awaitSignal","allSignals"],"Using_promises",
+    tr("Before checking the result, wait for action. Independent queries can be run together, but don't run the second one before the first one if it needs a response from the first one.")],
+  [tr("Error handling"),["recover","fault","landing"],"Control_flow_and_error_handling",
+    tr("Check that the service returned the expected error. Clear the data, put it in finally.")]
 );
-badges.push(["allSignals","☄","Диспетчер","Собрать телеметрию со всех каналов"]);
+badges.push(["allSignals","☄",tr("Dispatcher"),tr("Collect telemetry from all channels")]);
 
 function orbit(game) {
   if (game.mode === "javascript") return studio(game);
@@ -186,48 +186,48 @@ console.log("D");`;
       screen.textContent = order.join(" → ");
       go.disabled = order.length < 4;
     });
-    go.textContent = "Проверить";
+    go.textContent = tr("Check it out");
     go.onclick = () => {
       if (order.join("")==="ADCB") win();
       else {
-        $("feedback").textContent = "Сравни синхронные вызовы с отложенными. Набери новый порядок.";
+        $("feedback").textContent = tr("Compare synchronous calls with delayed calls. Get a new order.");
         lock(false);
         go.disabled = true;
         order.length = 0;
       }
     };
   } else if (game.id === "settle") {
-    code.textContent = "new Promise((resolve, reject) => {\n  // Выбери сигналы\n});";
-    screen.textContent = "pending · ждём сигнал";
+    code.textContent = tr("new Promise((resolve, reject) => {\n  // Select the signals\n});");
+    screen.textContent = tr("pending · wait for the signal");
     const calls = [];
     go.disabled = true;
     buttons(["resolve","reject"],(label,button)=>{
       calls.push(label);
       button.disabled = true;
-      screen.textContent = calls[0]==="resolve" ? "fulfilled · готово" : "rejected · отказ";
-      code.textContent = `new Promise((resolve, reject) => {\n${calls.map(x=>`  ${x}("${x==="resolve"?"готово":"отказ"}");`).join("\n")}\n});`;
+      screen.textContent = calls[0]==="resolve" ? tr("fulfilled · ready") : tr("rejected · refusal");
+      code.textContent = `new Promise((resolve, reject) => {\n${calls.map(x=>`  ${x}("${x==="resolve"?tr("ready"):tr("refusal")}");`).join("\n")}\n});`;
       go.disabled = calls.length < 2;
     });
-    go.textContent = "Проверить";
+    go.textContent = tr("Check it out");
     go.onclick = () => {
       if (calls[0]==="resolve") win();
-      else $("feedback").textContent = "Первым был отказ. Нажми ↺ и поменяй порядок.";
+      else $("feedback").textContent = tr("The first was rejection. Press ↺ and change the order.");
     };
   } else if (game.id === "parallel") {
     function choose(parallel) {
       code.textContent = parallel ? "await Promise.all([\n  antenna(), engine()\n]);" : "await antenna();\nawait engine();";
-      screen.innerHTML = `<div class="timeline"><span>Антенна</span><b>2 с</b><span>Двигатель</span><b>3 с</b></div>`;
+      screen.innerHTML = `<div class="timeline"><span>${tr("antennae")}</span><b>2 ${tr("s")}</b><span>${tr("Engine")}</span><b>3 ${tr("s")}</b></div>`;
       screen.querySelector(".timeline").classList.toggle("parallel",parallel);
-      $("trace").textContent = `Обе проверки готовы через ${parallel ? 3 : 5} с`;
+      $("trace").textContent = `${tr("Both checks are ready")} ${parallel ? 3 : 5} ${tr("s")}`;
       for (const [index,button] of [...row.children].entries()) button.setAttribute("aria-pressed",!!index===parallel);
       go.onclick = () => {
         if (parallel) win();
-        else $("feedback").textContent = "Двигатель ждёт завершения проверки антенны. Убери ожидание между запусками.";
+        else $("feedback").textContent = tr("Engine awaits completion of antenna inspection. Remove the wait between launches.");
       };
     }
-    buttons(["По очереди","Вместе"],label=>choose(label==="Вместе"));
+    buttons([tr("Take turns"),tr("Together")],label=>choose(label===tr("Together")));
     choose(false);
-    go.textContent = "Проверить";
+    go.textContent = tr("Check it out");
   } else if (game.id === "countdown") {
     let repeating;
     function choose(name) {
@@ -255,7 +255,7 @@ console.log("D");`;
       if (repeating) win();
       else {
         lock(false);
-        $("feedback").textContent = "Один вызов — и отсчёт остановился на 2.";
+        $("feedback").textContent = tr("One call, and the countdown stopped 2.");
       }
     };
   }

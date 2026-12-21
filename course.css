@@ -14,7 +14,7 @@
 .signalText{width:100%;padding:10px;background:#101021;border:1px solid #8073bd;border-radius:10px;font:inherit}
 .signal i{display:inline-block;width:12px;height:12px;border:1px solid var(--soft);border-radius:50%;margin-right:10px}
 .signal i.on{background:var(--gold);box-shadow:0 0 12px #ffd168aa}
-#controls pre input[aria-label="Сообщение"]{width:11ch}
+#controls pre input.signalMessage{width:11ch}
 .studio{font:bold 52px monospace;color:#c6e8ff}
 .worldIcon{font:bold 60px monospace;color:#ffd8a1}
 .objects-sky{background:radial-gradient(ellipse,#9e5469,#382544)}

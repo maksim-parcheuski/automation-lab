@@ -21,7 +21,69 @@ for (const file of scripts) {
 const course = vm.runInContext(`({lessons,worlds,topics,skills,badges,byId,prerequisite,complete,
   cleared,done,resumeLesson,lastKey,legacyProgress,matchesExpected,runChecks,gitState,gitStep,
   availableSignals,reachableMission,checkPacket,newPacket,newEntry,reportFor,requireNewer,
-  reportChanges,radarCases,radarCode,scanVersions,routesQA,assignRoute,assignedMissions,nextRouteMission})`,context);
+  reportChanges,flightStats,radarCases,radarCode,scanVersions,routesQA,assignRoute,assignedMissions,nextRouteMission})`,context);
+
+test("only the owner's GitHub provider identity grants administrative access",()=>{
+  const owner = vm.runInContext("isLanguageOwner",context);
+  assert.equal(owner(null),false);
+  assert.equal(owner({user_metadata:{user_name:"maksim-parcheuski"}}),false);
+  assert.equal(owner({identities:[{provider:"github",id:"123"}]}),false);
+  assert.equal(owner({identities:[{provider:"email",id:"91889214"}]}),false);
+  assert.equal(owner({identities:[{provider:"github",id:"91889214"}]}),true);
+});
+
+test("additional Russian access follows the verified account grant and revocation",async()=>{
+  const allowed = vm.runInContext("canUseRussian",context);
+  let grant = "student";
+  const client = {from:()=>({select(){return this;},eq(field,id){
+    assert.equal(field,"user_id");
+    return {maybeSingle:async()=>({data:id===grant ? {user_id:id} : null})};
+  }})};
+  assert.equal(await allowed(client,null),false);
+  assert.equal(await allowed(client,{id:"other"}),false);
+  assert.equal(await allowed(client,{id:"student"}),true);
+  grant = null;
+  assert.equal(await allowed(client,{id:"student"}),false);
+  assert.equal(await allowed(client,{identities:[{provider:"github",id:"91889214"}]}),true);
+});
+
+test("every English UI and lesson string has both translations",()=>{
+  const dictionary = vm.runInContext("translations",context);
+  const keys = [];
+  for (const file of scripts) {
+    if (file==="translations.js") continue;
+    for (const [,literal] of read(file).matchAll(/\btr\(("(?:[^"\\]|\\.)*")\)/g)) keys.push(JSON.parse(literal));
+  }
+  for (const text of keys) {
+    assert.doesNotMatch(text,/[а-яё]/i);
+    assert.ok(dictionary[text]?.[0] && dictionary[text]?.[1],text);
+  }
+});
+
+test("localized courses keep the same mission IDs, code and test inputs",()=>{
+  const snapshot = "JSON.stringify(lessons.map(g=>[g.id,g.starter,g.tests]))";
+  for (const lang of ["en","ru"]) {
+    const localized = vm.createContext({structuredClone,localStorage:context.localStorage});
+    for (const file of scripts) {
+      if (file!=="lab.js") vm.runInContext(read(file),localized,{filename:file});
+      if (file==="locale.js") vm.runInContext(`language="${lang}"`,localized);
+    }
+    assert.equal(vm.runInContext(snapshot,localized),vm.runInContext(snapshot,context));
+    assert.equal(vm.runInContext("lessons[0].title",localized),lang==="en" ? "Collect the star" : "Забери звезду");
+  }
+});
+
+test("fleet separates last activity, earlier SOS and migrated victories by world",()=>{
+  const report = {entries:{loop:{last:50},step:{last:20,sos:true,passed:15},color:{last:0,passed:1}}};
+  const robot = course.flightStats(report,["step","route","loop"]);
+  assert.equal(robot.latest,"loop");
+  assert.equal(robot.sos,"step");
+  assert.equal(robot.passed,1);
+  const migrated = course.flightStats(report,["color"]);
+  assert.equal(migrated.latest,undefined);
+  assert.equal(migrated.passed,1);
+  assert.equal(migrated.sos,undefined);
+});
 
 test("expedition order survives jsonb reordering and older replies without an order",()=>{
   const plan = course.assignRoute(course.newPacket("reply","00000000-0000-4000-a000-000000000002"),["step","route","loop"]);
@@ -36,7 +98,7 @@ test("expedition order survives jsonb reordering and older replies without an or
 test("each radar code challenge catches a flawed check and accepts a working one",async()=>{
   const checks = {
     "radar-counter":({before,after})=>after===before+1,
-    "radar-text":text=>text.toLowerCase().trim()==="готов",
+    "radar-text":text=>text.toLowerCase().trim()==="ready",
     "radar-list":({expected,actual})=>JSON.stringify(expected)===JSON.stringify(actual)
   };
   for (const game of course.radarCode) {
@@ -117,7 +179,7 @@ test("auto-save updates only the existing consented report and never includes so
     try { await sendProgress("mentor",false,true); }
     finally { cloudUser=cloudClient=journal=undefined; }
   }`,context);
-  await assert.rejects(send({from:()=>request}),/Доступ отозван/);
+  await assert.rejects(send({from:()=>request}),/Доступ відкликано/);
   assert.equal(calls[0].packet.github,"qa-pilot");
   assert.equal(calls[0].packet.entries.step.code,undefined);
   assert.deepEqual(calls.slice(1),[["owner","owner"],["pilot","pilot"],["captain","mentor"]]);
@@ -138,13 +200,13 @@ test("imports reject invalid statistics, skipped prerequisites and stale version
   const report = course.newPacket("report","00000000-0000-4000-a000-000000000002");
   report.name = "Марс";
   report.entries.double = {...course.newEntry(),passed:10};
-  assert.throws(()=>course.checkPacket(report,"report"),/обязательные/);
+  assert.throws(()=>course.checkPacket(report,"report"),/обов’язкові/);
   report.entries = {step:{...course.newEntry(),runs:-1}};
-  assert.throws(()=>course.checkPacket(report,"report"),/Некорректная/);
-  assert.throws(()=>course.requireNewer(report,{updated:1}),/свежая/);
+  assert.throws(()=>course.checkPacket(report,"report"),/Некоректний запис/);
+  assert.throws(()=>course.requireNewer(report,{updated:1}),/новіша/);
   const reply = course.newPacket("reply",report.pilot);
   reply.entries.step = {assigned:true,status:"invented",comment:""};
-  assert.throws(()=>course.checkPacket(reply,"reply"),/Некорректная/);
+  assert.throws(()=>course.checkPacket(reply,"reply"),/Некоректний запис/);
 });
 
 test("galaxy signals and locked destinations respect the entire prerequisite chain",()=>{
@@ -248,7 +310,7 @@ test("one rejected call or mutated input does not hide the remaining checks",asy
   let response;
   await context.self.onmessage({
     data:{
-      fn:"check",immutable:true,inputs:[{id:0},{id:1},{id:2}],
+      fn:"check",immutable:true,inputs:[{id:0},{id:1},{id:2}],messages:vm.runInContext("checkMessages()",context),
       source:`async function check(obj) {
         if (!obj.id) throw new Error("missing");
         if (obj.id===1) obj.id++;
@@ -258,7 +320,7 @@ test("one rejected call or mutated input does not hide the remaining checks",asy
     ports:[{postMessage(data){response=data;}}]
   });
   assert.match(response.results[0].error,/missing/);
-  assert.match(response.results[1].error,/исходные данные/);
+  assert.match(response.results[1].error,/Вхідні дані/);
   assert.equal(response.results[2].value.id,2);
 });
 

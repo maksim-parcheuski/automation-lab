@@ -30,9 +30,9 @@ function reportChanges(before,after) {
   for (const [id,item] of Object.entries(after.entries)) {
     const old = before?.entries[id];
     if (item.sos && !old?.sos) changes.push(`SOS · ${lessonName(id)}`);
-    if (before && item.passed && !old?.passed) changes.push(`★ Пройдено · ${lessonName(id)}`);
+    if (before && item.passed && !old?.passed) changes.push(`★ ${tr("Completed")} · ${lessonName(id)}`);
   }
-  if (!before) changes.unshift("Новый участник");
+  if (!before) changes.unshift(tr("New member"));
   return changes.map(text=>`${after.name || after.github || after.pilot.slice(0,6)}: ${text}`);
 }
 
@@ -42,7 +42,7 @@ function syncKey() {
 function subscription() {
   if (!cloudUser) return;
   const value = JSON.parse(localStorage.getItem(syncKey()));
-  if (value && (!uuidPattern.test(value.captain) || !validTime(value.sent))) throw new Error("Проверь настройки автосохранения.");
+  if (value && (!uuidPattern.test(value.captain) || !validTime(value.sent))) throw new Error(tr("Check your auto-save settings."));
   return value;
 }
 function syncStatus(text) {
@@ -62,7 +62,7 @@ async function sendProgress(captain,includeCode,automatic=false) {
   if (automatic) {
     const row = await checked(reports.update({packet}).eq("owner",owner).eq("pilot",packet.pilot)
       .eq("captain",captain).select("pilot").maybeSingle());
-    if (!row) throw new Error("Доступ отозван. Проверь подключение в журнале.");
+    if (!row) throw new Error(tr("Access withdrawn. Check the log connection."));
   } else await checked(reports.upsert({pilot:packet.pilot,owner,captain,packet}));
   return packet.updated;
 }
@@ -72,28 +72,33 @@ async function uploadProgress() {
     const link = subscription();
     if (!link || journal.updated<=link.sent) return;
     const key = syncKey();
-    syncStatus("Сохраняем прогресс…");
+    syncStatus(tr("Keeping the progress…"));
     uploading = sendProgress(link.captain,false,true);
     const sent = await uploading;
     if (!cloudUser || syncKey()!==key || subscription()?.captain!==link.captain) return;
     localStorage.setItem(key,JSON.stringify({...link,sent}));
-    syncStatus(`☁ Сохранено · ${new Date().toLocaleTimeString("ru-RU")}`);
+    syncStatus(`☁ ${tr("Saved")} · ${new Date().toLocaleTimeString(language)}`);
+    renderSOS();
     if (journal.updated>sent) scheduleUpload();
-  } catch (error) { syncStatus(`Не синхронизировано: ${error.message}`); }
+  } catch (error) {
+    const message = `${tr("Out of sync")}: ${error.message}`;
+    syncStatus(message);
+    renderSOS(message);
+  }
   finally { uploading = undefined; }
 }
 
 async function refreshCrew() {
   if (refreshing || !cloudUser || !captainMode || $("bridge").hidden) return;
-  if (reviewDirty) return "Сохрани текущий разбор перед обновлением.";
+  if (reviewDirty) return tr("Save the current analysis before updating.");
   refreshing = true;
   const uid = cloudUser.id;
   try {
     const [rows,plans] = await Promise.all(["qa_reports","qa_replies"].map(table=>
       checked(cloudClient.from(table).select("pilot,packet").eq("captain",uid))));
-    if (uid!==cloudUser?.id || !captainMode || $("bridge").hidden || reviewDirty) return "Обновление отложено.";
+    if (uid!==cloudUser?.id || !captainMode || $("bridge").hidden || reviewDirty) return tr("Update postponed.");
     const saved = new Map(plans.map(({pilot,packet})=>{
-      if (checkPacket(packet,"reply").pilot!==pilot) throw new Error("Неверный ответ капитана.");
+      if (checkPacket(packet,"reply").pilot!==pilot) throw new Error(tr("Captain's wrong answer."));
       return [pilot,packet];
     }));
     const changes = [];
@@ -101,7 +106,7 @@ async function refreshCrew() {
     const errors = [];
     for (const {pilot,packet} of rows) {
       try {
-        if (checkPacket(packet,"report").pilot!==pilot) throw new Error("Неверный ID отчёта.");
+        if (checkPacket(packet,"report").pilot!==pilot) throw new Error(tr("Wrong ID report."));
         const old = crew[pilot];
         requireNewer(packet,old?.report);
         if (old?.report.updated===packet.updated && !(saved.get(pilot)?.updated>old.reply.updated) &&
@@ -119,7 +124,7 @@ async function refreshCrew() {
       news.prepend(...changes.slice(0,20).map(text=>node("p",text)));
       while (news.childElementCount>20) news.lastChild.remove();
     }
-    const message = `Экипаж · ${rows.length} · ${new Date().toLocaleTimeString("ru-RU")}`;
+    const message = `${tr("Crew")} · ${rows.length} · ${new Date().toLocaleTimeString(language)}`;
     if (errors.length) throw new Error(errors.join("; "));
     $("cloudStatus").textContent = message;
     return message;
@@ -129,9 +134,9 @@ async function refreshCrew() {
 function pollCrew() {
   if (document.hidden || !navigator.onLine || !cloudUser) return;
   if (captainMode && !$("bridge").hidden) {
-    refreshCrew().catch(error=>announce(`Ошибка обновления: ${error.message}`));
+    refreshCrew().catch(error=>announce(`${tr("Update error")}: ${error.message}`));
   } else if (!$("map").hidden || !$("bridge").hidden) {
-    fetchReview(true).catch(error=>syncStatus(`Не удалось получить разбор: ${error.message}`));
+    fetchReview(true).catch(error=>syncStatus(`${tr("I couldn't get a look at it")}: ${error.message}`));
   }
 }
 async function fetchReview(automatic=false) {
@@ -141,21 +146,21 @@ async function fetchReview(automatic=false) {
   if (automatic && reply) query = query.gt("packet->updated",reply.updated);
   const row = await checked(query.maybeSingle());
   if (owner!==cloudUser?.id || pilot!==journal.pilot) return;
-  if (!row) return "Нового ответа пока нет.";
+  if (!row) return tr("No new answer yet.");
   if (automatic && reply && row.packet.updated<=reply.updated) return;
   acceptReply(row.packet);
   if (automatic) {
-    $("orders").textContent = "✦ Новый ответ капитана";
-    if (!$("bridge").hidden && !captainMode) announce("Пришёл новый разбор. Открой экспедицию ниже.");
+    $("orders").textContent = tr("✦ Captain's new response");
+    if (!$("bridge").hidden && !captainMode) announce(tr("There's a new analysis. Open the expedition below."));
   }
-  return "Разбор получен.";
+  return tr("Analysis obtained.");
 }
 function initSync() {
   try {
     const url = new URL(location.href);
     const id = new URLSearchParams(url.hash.slice(1)).get("invite");
     if (id!==null) {
-      if (!uuidPattern.test(id)) throw new Error("Некорректная ссылка приглашения.");
+      if (!uuidPattern.test(id)) throw new Error(tr("Incorrect reference of the invitation."));
       sessionStorage.setItem(invitationKey,id);
       url.hash = "";
       history.replaceState(null,"",url);
@@ -170,35 +175,42 @@ function initSync() {
       else if (!$("bridge").hidden) renderCloud();
       scheduleUpload();
       if (!$("map").hidden) pollCrew();
-    }).catch(error=>syncStatus(`Облако: ${error.message}`));
+    }).catch(error=>syncStatus(`${tr("Cloud")}: ${error.message}`));
     setInterval(()=>{ pollCrew();uploadProgress(); },30000);
     window.addEventListener("online",()=>{ pollCrew();uploadProgress(); });
     document.addEventListener("visibilitychange",()=>{ if (document.hidden) uploadProgress(); else pollCrew(); });
   } catch (error) { storageError(error); }
 }
 
-async function connectCloud() {
-  if (cloudClient) return;
-  if (!supabaseUrl || !publishableKey) throw new Error("Нужны URL проекта и публичный ключ Supabase.");
-  if (location.protocol==="file:") throw new Error("Для входа открой приложение через HTTPS или localhost.");
+async function createCloudClient() {
+  if (!supabaseUrl || !publishableKey) throw new Error(tr("We do URL project and public key Supabase."));
+  if (location.protocol==="file:") throw new Error(tr("To enter, open the application through HTTPS or localhost."));
   await new Promise((resolve,reject)=>{
-    const script = node("script");
+    const script = document.createElement("script");
     script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
     script.integrity = "sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7";
     script.crossOrigin = "anonymous";
     script.onload = resolve;
-    script.onerror = () => reject(new Error("Не удалось загрузить клиент Supabase."));
+    script.onerror = () => reject(new Error(tr("I couldn't get the client back up Supabase.")));
     document.head.append(script);
   });
-  cloudClient = window.supabase.createClient(supabaseUrl,publishableKey,{auth:{flowType:"pkce"}});
+  return window.supabase.createClient(supabaseUrl,publishableKey,{auth:{flowType:"pkce"}});
+}
+
+async function connectCloud() {
+  cloudClient ??= await createCloudClient();
   cloudClient.auth.onAuthStateChange((event,session)=>{
     const changed = cloudUser?.id!==session?.user.id;
     cloudUser = session?.user;
+    if (changed || event==="INITIAL_SESSION" || event==="USER_UPDATED" || event==="TOKEN_REFRESHED") {
+      setTimeout(()=>updateLanguageAccess(cloudUser),0);
+    }
     if (changed) {
       cloudCrew.clear();
       clearTimeout(uploadTimer);
       $("crewNews").replaceChildren();
       syncStatus("");
+      renderSOS();
     }
     if (changed && !$("bridge").hidden) setTimeout(renderCloud,0);
   });
@@ -211,11 +223,11 @@ function cloudAction(label,run) {
   return action(label,async event=>{
     const button = event.currentTarget;
     button.disabled = true;
-    announce("Связь с базой…");
+    announce(tr("Link to the base…"));
     try {
       const message = await run();
       if (message) announce(message);
-    } catch (error) { announce(`Ошибка связи: ${error.message}`); }
+    } catch (error) { announce(`${tr("Communication error")}: ${error.message}`); }
     finally { button.disabled = false; }
   });
 }
@@ -226,28 +238,62 @@ async function checked(query) {
   return data;
 }
 
+function languageAccessPanel(uid) {
+  const panel = node("details");
+  const input = node("input");
+  input.placeholder = tr("User ID from the flight log");
+  input.setAttribute("aria-label",input.placeholder);
+  const list = node("div");
+  list.className = "accessList";
+  const grants = () => cloudClient.from("qa_russian_access");
+  async function refresh() {
+    const rows = await checked(grants().select("user_id").order("user_id"));
+    if (uid!==cloudUser?.id) return;
+    list.replaceChildren();
+    if (!rows.length) list.append(node("small",tr("No additional users.")));
+    for (const {user_id} of rows) {
+      list.append(cloudAction(`${tr("Revoke access")} · ${user_id}`,async()=>{
+        await checked(grants().delete().eq("user_id",user_id).select("user_id").single());
+        await refresh();
+        return tr("Language access revoked.");
+      }));
+    }
+  }
+  const load = cloudAction(tr("Refresh access list"),refresh);
+  panel.append(node("summary",tr("Russian language access")),input,cloudAction(tr("Grant access"),async()=>{
+    const id = input.value.trim().toLowerCase();
+    if (!uuidPattern.test(id) || id===uid) throw new Error(tr("Enter another user's account ID."));
+    await checked(grants().insert({user_id:id}));
+    input.value = "";
+    await refresh();
+    return tr("Access granted. Reload the app to update the language menu.");
+  }),load,list);
+  panel.ontoggle = () => { if (panel.open) load.click(); };
+  return panel;
+}
+
 function renderCloud() {
   const el = $("cloud");
   $("crewNews").hidden = !captainMode || !$("crewNews").childElementCount;
   el.replaceChildren();
   if (location.protocol==="file:" || (!supabaseUrl && !publishableKey)) {
-    el.append(node("small","Локальный режим · Обмен через JSON. Облако не подключено."));
+    el.append(node("small",tr("Local mode · Exchange through JSON. Cloud not connected.")));
     return;
   }
   el.className = "console";
   if (invitation && !captainMode) {
-    el.append(node("b","✦ Приглашение в экипаж"),node("span",`ID капитана: ${invitation}. Сверь ID с ментором. До подтверждения приглашения новому капитану ничего не отправляется.`),
-      action("Отклонить приглашение",clearInvitation));
+    el.append(node("b",tr("✦ Crew invitation")),node("span",`ID ${tr("of the captain")}: ${invitation}. ${tr("Check")} ID ${tr("with your mentor. Nothing is sent to the new captain until you accept")}.`),
+      action(tr("Reject the invitation"),clearInvitation));
   }
   if (!cloudUser) {
-    el.append(cloudAction("Войти через GitHub",async()=>{
+    el.append(cloudAction(tr("Sign in with GitHub"),async()=>{
       await connectCloud();
       if (!cloudUser) {
         sessionStorage.setItem(returnKey,captainMode ? "captain" : "pilot");
         await checked(cloudClient.auth.signInWithOAuth({provider:"github",options:{redirectTo:location.origin+location.pathname}}));
       }
       renderCloud();
-      return cloudUser ? "Подключено." : "Переход на GitHub…";
+      return cloudUser ? tr("Connected.") : tr("Transition to GitHub…");
     }));
     return;
   }
@@ -259,80 +305,81 @@ function renderCloud() {
   if (avatar) profile.prepend(avatar);
   const status = node("small",$("syncState").textContent);
   status.id = "cloudStatus";
-  el.append(profile,node("span",`Мой ID: ${uid}`),node("small","Выход не удаляет локальные данные на этом устройстве."),status,
-    cloudAction("Выйти",async()=>{
+  el.append(profile,node("span",`${tr("My")} ID: ${uid}`),node("small",tr("Signing out does not delete local data on this device.")),status,
+    cloudAction(tr("Sign out"),async()=>{
       await checked(cloudClient.auth.signOut());
-      return "Выход выполнен.";
+      return tr("Exit accomplished.");
     }));
   if (captainMode) {
+    if (isLanguageOwner(cloudUser)) el.append(languageAccessPanel(uid));
     const link = node("input");
     link.readOnly = true;
-    link.setAttribute("aria-label","Ссылка приглашения");
+    link.setAttribute("aria-label",tr("Link of invitation"));
     link.value = `${location.origin}${location.pathname}#invite=${uid}`;
-    el.append(node("b","Пригласить ученика"),link,cloudAction("Скопировать приглашение",async()=>{
+    el.append(node("b",tr("Invite a student")),link,cloudAction(tr("Copy the invitation"),async()=>{
       link.select();
       await navigator.clipboard.writeText(link.value);
-      return "Ссылка скопирована.";
-    }),node("small","Открытый кабинет обновляется каждые 30 секунд. При редактировании обновление приостановлено."),
-      cloudAction("Получить отчёты экипажа",refreshCrew),
-      action("Очистить уведомления",()=>{ $("crewNews").replaceChildren();$("crewNews").hidden = true; }),
-      cloudAction("Отправить сохранённый разбор выбранному ученику",async()=>{
-        if (!cloudCrew.has(reviewing) || !crew[reviewing]) throw new Error("Сначала получи отчёты и выбери ученика.");
+      return tr("Link copied.");
+    }),node("small",tr("The dashboard refreshes every 30 seconds. When editing, the update is suspended.")),
+      cloudAction(tr("Receive crew reports"),refreshCrew),
+      action(tr("Clear notifications"),()=>{ $("crewNews").replaceChildren();$("crewNews").hidden = true; }),
+      cloudAction(tr("Send saved review to selected learner"),async()=>{
+        if (!cloudCrew.has(reviewing) || !crew[reviewing]) throw new Error(tr("Get your reports first and pick a student."));
         const {reply:packet,report} = crew[reviewing];
-        if (!packet.updated) throw new Error("Сначала сохрани разбор.");
+        if (!packet.updated) throw new Error(tr("Save the analysis first."));
         await checked(replies().upsert({pilot:reviewing,captain:uid,packet}));
-        return `Разбор отправлен: ${report.name || report.pilot}`;
+        return `${tr("Review sent")}: ${report.name || report.pilot}`;
       }));
     setTimeout(pollCrew,0);
     return;
   }
   const mentor = node("input");
-  mentor.placeholder = "ID капитана из его кабинета";
-  mentor.setAttribute("aria-label","ID капитана");
+  mentor.placeholder = tr("ID captain from his office");
+  mentor.setAttribute("aria-label",tr("ID of the captain"));
   const link = subscription();
-  if (link) el.append(node("b",`☁ Автосохранение включено · Капитан: ${link.captain}`));
+  if (link) el.append(node("b",`☁ ${tr("Auto-save included")} · ${tr("Captain")}: ${link.captain}`));
   mentor.value = invitation ?? link?.captain ?? "";
-  el.append(mentor,node("small","Отчёт содержит логин GitHub, позывной, прогресс, вопросы и SOS. Автосохранение заменяет облачный снимок без кода."),
-    cloudAction(link ? "Выключить автосохранение" : invitation ? "Принять и включить автосохранение" : "Включить автосохранение",async()=>{
+  el.append(mentor,node("small",tr("Report includes your login on GitHub, call sign, progress, questions and SOS. Autosave replaces the cloud copy with a report without code.")),
+    cloudAction(link ? tr("Turn off auto-save") : invitation ? tr("Adopt and enable auto-saving") : tr("Enable auto-save"),async()=>{
       const key = syncKey();
       if (link) {
         localStorage.removeItem(key);
         syncStatus("");
         renderCloud();
-        return "Автосохранение выключено. Переданные данные остались у капитана.";
+        return tr("Autosave is off. The captain retains data already shared.");
       }
       const captain = mentor.value.trim().toLowerCase();
-      if (!uuidPattern.test(captain) || captain===uid) throw new Error("Проверь ID капитана: нужен другой аккаунт.");
-      if (!confirm(`Передавать прогресс, логин, заметки и SOS капитану ${captain} автоматически, без кода решений?`)) return "Отправка отменена.";
+      if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Check ID Captain: I need another account."));
+      if (!confirm(`${tr("Share progress, login, notes and")} SOS ${tr("with the captain")} ${captain} ${tr("Automatically, without a decision code")}?`)) return tr("Shipping cancelled.");
       const sent = await sendProgress(captain,false);
       localStorage.setItem(key,JSON.stringify({captain,sent}));
-      syncStatus("☁ Автосохранение включено");
+      syncStatus(tr("☁ Auto-save included"));
       clearInvitation();
       scheduleUpload();
-      return "Прогресс передан. Автосохранение включено.";
+      return tr("Progress transferred. Auto-save included.");
     }),
-    cloudAction("Передать отчёт капитану",async()=>{
+    cloudAction(tr("Hand over the report to the captain"),async()=>{
       const captain = mentor.value.trim().toLowerCase();
-      if (!uuidPattern.test(captain) || captain===uid) throw new Error("Проверь ID капитана.");
-      if (!confirm(`Открыть капитану ${captain} доступ к отчёту${$("includeCode").checked ? " с кодом" : " без кода"}?`)) return "Отправка отменена.";
+      if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Check ID of the captain."));
+      if (!confirm(`${tr("Open the captain")} ${captain} ${tr("report-access")}${$("includeCode").checked ? tr(" with code") : tr(" without code")}?`)) return tr("Shipping cancelled.");
       await sendProgress(captain,$("includeCode").checked);
       if (invitation===captain) clearInvitation();
-      return "Отчёт передан.";
+      return tr("Report passed over.");
     }),
-    cloudAction("Получить разбор",()=>fetchReview()),
-    cloudAction("Восстановить свой отчёт из облака",async()=>{
+    cloudAction(tr("Get review"),()=>fetchReview()),
+    cloudAction(tr("Recover your report from the cloud"),async()=>{
       const row = await checked(reports().select("packet").eq("owner",uid).maybeSingle());
-      if (!row) return "В облаке нет отчёта.";
-      return restoreReport(row.packet) ? "Журнал восстановлен." : "Восстановление отменено.";
+      if (!row) return tr("There's no report in the cloud.");
+      return restoreReport(row.packet) ? tr("Journal restored.") : tr("Restoration cancelled.");
     }),
-    cloudAction("Отозвать доступ и удалить облачную копию",async()=>{
-      if (!confirm("Удалить из облака свой отчёт и ответ капитана? Локальные копии останутся.")) return "Удаление отменено.";
+    cloudAction(tr("Revoke access and delete cloud copy"),async()=>{
+      if (!confirm(tr("Delete your report and the captain’s reply from the cloud? Local copies will remain."))) return tr("Removal cancelled.");
       localStorage.removeItem(syncKey());
       if (uploading) await Promise.allSettled([uploading]);
       await checked(reports().delete().eq("owner",uid));
       syncStatus("");
       renderCloud();
-      return "Облачных копий нет. Локальные копии сохраняются.";
+      return tr("No cloud copies. Local copies are retained.");
     }));
   setTimeout(pollCrew,0);
 }

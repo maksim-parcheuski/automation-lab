@@ -2,62 +2,62 @@
 
 const petLessons = [
   {
-    id:"paintPet", name:"Окрас", title:"Перекрась Пикса",
-    intro:"У Пикса два свойства: мех и ошейник. Сделай мех мятным, а ошейник — золотым.",
-    hint:"fur — цвет меха, collar — цвет ошейника. Выбери свойство, затем краску.",
-    win:"Запись pet.fur меняет одно свойство объекта. Остальные свойства остаются как были."
+    id:"paintPet", name:tr("Color"), title:tr("Paint Peaks"),
+    intro:tr("Peaks has two properties: fur and collar. Make the fur mint and the collar gold."),
+    hint:tr("fur — fur-colour, collar — collar. Choose a property, then paint."),
+    win:tr("Recording pet.fur alters one property of an object. The remaining properties remain as they were.")
   },
   {
-    id:"petKey", name:"Ключ", title:"Как его зовут?", mode:"javascript",
-    intro:"Сканер читает не то поле. Верни имя питомца из свойства name. Попробуй запустить исходный код.",
+    id:"petKey", name:tr("Key key"), title:tr("What's his name?"), mode:"javascript",
+    intro:tr("The scanner reads the wrong field. Return the name of the pet from the property name. Try running the source code."),
     fn:"readName",starter:"function readName(pet) {\n  return pet.fur;\n}",
-    tests:[[{name:"Пикс",fur:"mint"},"Пикс"],[{name:"Люкс",fur:"gold"},"Люкс"],[{name:"Кит"},"Кит"]],
-    hint:"После точки напиши имя нужного свойства: pet.name.",
-    win:"Точка даёт доступ к свойству. Если его нет, чтение вернёт undefined."
+    tests:[[{name:"Pix",fur:"mint"},"Pix"],[{name:"Lux",fur:"gold"},"Lux"],[{name:"Kit"},"Kit"]],
+    hint:tr("After the point, write the name of the desired property: pet.name."),
+    win:tr("The dot gives access to the property. If he's not, reading will come back undefined.")
   },
   {
-    id:"twins", name:"Близнецы", title:"Одна краска на двоих",
-    intro:"Попробуй перекрасить Б в золотой. Если А тоже меняет цвет, смени способ копирования. Оставь А мятным, а Б золотым.",
-    hint:"b = a даёт второе имя тому же объекту. Выбери { ...a }, затем снова перекрась Б.",
-    win:"Две переменные могут ссылаться на один объект. Копия через spread получает отдельный набор свойств."
+    id:"twins", name:tr("Twins"), title:tr("One paint for two"),
+    intro:tr("Try repainting B into gold. If A also changes color, change the way you copy. Leave A in mint and B in gold."),
+    hint:tr("b = a gives a second name to the same object. Choose { ...a }, Then repaint B."),
+    win:tr("Two variables can refer to a single object. Copy through spread receives a separate set of properties.")
   },
   {
-    id:"nested", name:"Ошейник", title:"Опять вместе?",
-    intro:"Теперь у каждого свой мех, но внутри есть объект collar. Сделай ошейник Б золотым, не трогая фиолетовый ошейник А.",
-    hint:"Копия внешнего объекта не копирует вложенный. Выбери вариант с отдельной копией collar.",
-    win:"Копия через spread поверхностная. Если нужно независимо менять ошейник, скопируй и его."
+    id:"nested", name:tr("Collar"), title:tr("Together?"),
+    intro:tr("Now everyone has their own fur, but there's an object inside collar. Make the collar B gold without touching the purple collar A."),
+    hint:tr("A copy of the external object does not copy the nested object. Choose an option with a separate copy collar."),
+    win:tr("Copy through spread superficial. If you need to change the collar independently, copy it.")
   },
   {
-    id:"release", name:"Память", title:"Разорви связи",
-    intro:"В этой модели к Пиксу ведут две ссылки. Обнули их по очереди и посмотри, когда объект станет недостижимым.",
-    hint:"Нажми обе команды. Пока хотя бы одна переменная указывает на Пикса, до него можно добраться.",
-    win:"Недостижимый объект можно собрать. Настоящий сборщик мусора сам решает, когда это сделать."
+    id:"release", name:tr("Memory"), title:tr("Break the ties"),
+    intro:tr("In this model, there are two references to Peaks. Pull them in turn and see when the object becomes unattainable."),
+    hint:tr("Run both commands. Pix remains reachable while a variable still points to it."),
+    win:tr("An unattainable object can be assembled. The real garbage collector decides when to do it.")
   },
   {
-    id:"callPet", name:"Голос", title:"Кто сказал «мяу»?",
-    intro:"Оба питомца используют один метод speak. Позови сначала Люкса, затем Пикса. Наблюдай за значением this.",
-    hint:"Метод читает имя у того, кто стоит перед точкой. Выбери b.speak(), потом a.speak().",
-    win:"При вызове b.speak() значением this становится b. Одна функция обслуживает два объекта."
+    id:"callPet", name:tr("Voice"), title:tr("Who said meow»?"),
+    intro:tr("Both pets use the same method speak. Get Lux first, then Peaks. Watch the meaning this."),
+    hint:tr("The method reads the name of the person standing in front of the point. Choose b.speak(), later a.speak()."),
+    win:tr("On call b.speak() significance this becomes b. One function serves two objects.")
   },
   {
-    id:"petMaker", name:"Конструктор", title:"Собери котёнка", mode:"javascript",
-    intro:"Конструктор Pet записывает имя в this. Исправь вызов внутри make, чтобы он создал и вернул питомца.",
+    id:"petMaker", name:tr("Builder"), title:tr("Gather a kitten"), mode:"javascript",
+    intro:tr("Builder Pet spell out this. Fix the call inside make, So he created and brought back the pet."),
     fn:"make",starter:"function Pet(name) {\n  this.name = name;\n}\nfunction make(name) {\n  return Pet(name);\n}",
-    tests:[["Нокс",{name:"Нокс"}],["Мия",{name:"Мия"}]],
-    hint:"Добавь new перед Pet(name). При вызове без new в строгом режиме this здесь равно undefined.",
-    win:"new создаёт объект, вызывает конструктор с этим объектом в роли this и в данном случае возвращает его."
+    tests:[["Nox",{name:"Nox"}],["Mia",{name:"Mia"}]],
+    hint:tr("Add it new beforehand Pet(name). On a call without new strictly this here undefined."),
+    win:tr("new creates an object, calls a designer with this object in the role this And in this case, it's back.")
   },
   {
-    id:"collar", name:"Поиск", title:"А если ошейника нет?", mode:"javascript",
-    intro:"Верни номер бирки. Если питомец или ошейник отсутствует, верни null. Номер 0 настоящий.",
+    id:"collar", name:tr("Search"), title:tr("And if there's no collar?"), mode:"javascript",
+    intro:tr("Return the tag number. If your pet or collar is missing, return it null. Number 0 genuine."),
     fn:"tag",starter:"function tag(pet) {\n  return pet.collar.id;\n}",
     tests:[[{collar:{id:7}},7],[{collar:{id:0}},0],[{},null],[null,null]],
-    hint:"Используй ?. после pet и collar, а в конце ?? null.",
-    win:"Опциональная цепочка останавливается на null или undefined. Оператор ?? сохранил ноль."
+    hint:tr("Use it. afterward pet and collar, and ?? null."),
+    win:tr("The optional chain stops at null or undefined. Operator? zeroed.")
   },
   {
-    id:"tags", name:"Бирки", title:"Две бирки с одним именем", mode:"javascript",
-    intro:"Два считывателя пишут в один объект. Замени строковые ключи на два независимых Symbol с описанием id. Сохрани обе записи.",
+    id:"tags", name:tr("birks"), title:tr("Two tags with the same name"), mode:"javascript",
+    intro:tr("Two readers write into one object. Replace string keys with two independent keys Symbol description id. Keep both records."),
     fn:"scan",starter:`function scan(n) {
   const a = "id";
   const b = "id";
@@ -68,49 +68,49 @@ const petLessons = [
     Object.getOwnPropertySymbols(pet).length];
 }`,
     tests:[[1,[1,2,2]],[7,[7,8,2]]],
-    hint:"В обеих строках с ключами вместо \"id\" напиши Symbol(\"id\"). Каждый вызов создаёт отдельный ключ.",
-    win:"Даже с одинаковым описанием символы различны. Два считывателя больше не перезаписывают данные."
+    hint:tr("In both lines with keys instead \"id\" write Symbol(\"id\"). Each call creates a separate key."),
+    win:tr("Even with the same description, the symbols are different. Two readers no longer overwrite data.")
   },
   {
-    id:"petScore", name:"Весы", title:"Взвесь Пикса", mode:"javascript",
-    intro:"Весы вызывают Number(pet). Исправь valueOf, чтобы он возвращал вес в граммах числом, а не строку с единицей измерения.",
+    id:"petScore", name:tr("Libra"), title:tr("Peaks's Weighdown"), mode:"javascript",
+    intro:tr("Libra evokes Number(pet). Fix it valueOf, So it returns the weight in grams by a number, not a line with a unit of measure."),
     fn:"weigh", starter:`function weigh(grams) {
   const pet = {
     grams,
     valueOf() {
-      return this.grams + " г";
+      return this.grams + " g";
     }
   };
   return Number(pet);
 }`,
     tests:[[210,210],[900,900],[0,0]],
-    hint:"Верни только this.grams. Строку с буквой «г» нельзя преобразовать в число напрямую.",
-    win:"При числовом преобразовании обычного объекта JavaScript пробует valueOf. Твой метод вернул число."
+    hint:tr("Return only this.grams. A string containing 'g' cannot be converted directly to a number."),
+    win:tr("numerical transformation of an ordinary object JavaScript taste valueOf. Your method returned the number.")
   },
   {
-    id:"rescue", name:"Финал", title:"Сохрани оригинал", mode:"javascript",
-    intro:"Создай копию питомца с новым фиолетовым ошейником (violet). Сохрани все остальные поля. Не меняй исходный объект.",
+    id:"rescue", name:tr("Final challenge"), title:tr("Save the original"), mode:"javascript",
+    intro:tr("Create a replica of a pet with a new purple collar (violet). Save all the other fields. Don't change the original object."),
     fn:"repaint",immutable:true,starter:`function repaint(pet) {
   const copy = { ...pet };
   copy.collar.color = "violet";
   return copy;
 }`,
-    tests:[[{name:"Пикс",collar:{color:"gold",id:0}},{name:"Пикс",collar:{color:"violet",id:0}}],
-      [{name:"Люкс",age:2,collar:{color:"mint"}},{name:"Люкс",age:2,collar:{color:"violet"}}]],
-    hint:"В первой строке функции создай копию с полем collar: { ...pet.collar }. Тогда следующая строка изменит только копию.",
-    win:"Проверены и результат, и исходные данные. В автотестах так можно заметить, что подготовка одного сценария испортила данные другого."
+    tests:[[{name:"Pix",collar:{color:"gold",id:0}},{name:"Pix",collar:{color:"violet",id:0}}],
+      [{name:"Lux",age:2,collar:{color:"mint"}},{name:"Lux",age:2,collar:{color:"violet"}}]],
+    hint:tr("In the first line of the function, create a copy with a field collar: { ...pet.collar }. Then the next line will only change the copy."),
+    win:tr("Both the result and the initial data have been checked. In auto tests, it can be seen that the preparation of one scenario spoiled the data of another.")
   }
 ];
 lessons.push(...petLessons);
-worlds.push({title:"Питомник",engine:"objects",icon:"ฅ",description:"Объекты, ссылки и независимые копии",
+worlds.push({title:tr("Pet lab"),engine:"objects",icon:"ฅ",description:tr("Objects, links and independent copies"),
   ids:petLessons.map(game=>game.id)});
 skills.push(
-  ["Ссылки и копии",["twins","nested","release","rescue"],"Working_with_objects",
-    "Создай два тестовых профиля из одного шаблона. Измени адрес у второго и проверь, что первый не изменился."],
-  ["Свойства и методы",["paintPet","petKey","callPet","petMaker","collar","tags","petScore"],"Working_with_objects",
-    "Проверь ответ API без необязательного поля. Отличай отсутствующее значение от 0 и пустой строки."]
+  [tr("References and copies"),["twins","nested","release","rescue"],"Working_with_objects",
+    tr("Create two test profiles from one template. Change the address of the second one and make sure the first one hasn't changed.")],
+  [tr("Properties and methods"),["paintPet","petKey","callPet","petMaker","collar","tags","petScore"],"Working_with_objects",
+    tr("Check the answer API fieldless. Distinguish the missing meaning from 0 and empty-line.")]
 );
-badges.push(["rescue","✧","Хранитель","Сделать независимую копию питомца"]);
+badges.push(["rescue","✧",tr("Guardian"),tr("Make an independent copy of your pet")]);
 
 const petColors = {mint:"#88f7ce",gold:"#ffd269",violet:"#b49aff"};
 function petImage({name,fur,collar}) {
@@ -132,8 +132,8 @@ function petImage({name,fur,collar}) {
 function objects(game) {
   if (game.mode === "javascript") return studio(game);
   const id = game.id;
-  const a = {name:"Пикс",fur:"mint",collar:{color:"violet"}};
-  const b = {name:"Люкс",fur:"gold",collar:{color:"mint"}};
+  const a = {name:tr("Peaks"),fur:"mint",collar:{color:"violet"}};
+  const b = {name:tr("Suite"),fur:"gold",collar:{color:"mint"}};
   const table = document.createElement("div");
   table.className = "pets";
   scene.append(table);
@@ -158,7 +158,7 @@ function objects(game) {
       row.append(button);
     });
   }
-  go.textContent = "Проверить";
+  go.textContent = tr("Check it out");
   function check(ok,error) {
     if (ok) win();
     else $("feedback").textContent = error;
@@ -169,27 +169,27 @@ function objects(game) {
     function draw() {
       display(a);
       code.textContent = `const pet = {\n  fur: "${a.fur}",\n  collar: "${a.collar.color}"\n};`;
-      $("trace").textContent = `Кисть → pet.${key}`;
+      $("trace").textContent = `${tr("Brush")} → pet.${key}`;
     }
-    options(["Мех","Ошейник"],i => { key = i ? "collar" : "fur"; draw(); },0);
-    options(["Мята","Золото","Фиолетовый"],i => {
+    options([tr("Fur"),tr("Collar")],i => { key = i ? "collar" : "fur"; draw(); },0);
+    options([tr("Mint"),tr("Gold"),tr("Purple")],i => {
       const color = Object.keys(petColors)[i];
       if (key === "fur") a.fur = color;
       else a.collar.color = color;
       draw();
     });
     draw();
-    go.onclick = () => check(a.fur==="mint" && a.collar.color==="gold","Нужны fur: mint и collar: gold.");
+    go.onclick = () => check(a.fur==="mint" && a.collar.color==="gold",tr("We do fur: mint and collar: gold."));
   } else if (id === "twins" || id === "nested") {
     const nested = id==="nested";
     const methods = nested ? ["{ ...a }","{ ...a, collar: { ...a.collar } }"] : ["a","{ ...a }"];
     let left, right, method;
     function draw(painted) {
       const shared = nested ? left.collar === right.collar : left === right;
-      display({...left,name:"A"},{...right,name:"Б"});
+      display({...left,name:"A"},{...right,name:tr("B")});
       const field = nested ? "collar.color" : "fur";
       code.textContent = `const b = ${methods[method]};` + (painted ? `\nb.${field} = "gold";` : "");
-      $("trace").textContent = `${nested ? "Ошейники" : "Объекты"}: a → #1 · b → #${shared ? 1 : 2}`;
+      $("trace").textContent = `${nested ? tr("Collars") : tr("Facilities")}: a → #1 · b → #${shared ? 1 : 2}`;
     }
     function copy(i) {
       method = i;
@@ -197,14 +197,14 @@ function objects(game) {
       right = nested ? {...left,collar:i ? {...left.collar} : left.collar} : i ? {...left} : left;
       draw(false);
     }
-    options(nested ? ["Только мех","И ошейник"] : ["Ссылка","Копия"],copy,0);
+    options(nested ? [tr("Only fur"),tr("And a collar")] : [tr("Reference"),tr("Copy")],copy,0);
     copy(0);
-    go.textContent = "Перекрасить Б";
+    go.textContent = tr("Repaint B");
     go.onclick = () => {
       if (nested) right.collar.color = "gold";
       else right.fur = "gold";
       draw(true);
-      check(left.fur==="mint" && left.collar.color==="violet","Изменились оба! Смени способ копирования, чтобы восстановить исходные цвета.");
+      check(left.fur==="mint" && left.collar.color==="violet",tr("Both have changed! Change the copying method to restore the original colors."));
     };
   } else if (id === "release") {
     const refs = [a,a];
@@ -212,8 +212,8 @@ function objects(game) {
       const count = refs.filter(Boolean).length;
       display(a);
       table.classList.toggle("ghost",!count);
-      code.textContent = refs.map((ref,i)=>`${i ? "b" : "a"} → ${ref ? "Пикс #1" : "null"}`).join("\n");
-      $("trace").textContent = count ? `Ссылок: ${count}` : "Нет пути к объекту";
+      code.textContent = refs.map((ref,i)=>`${i ? "b" : "a"} → ${ref ? tr("Peaks #1") : "null"}`).join("\n");
+      $("trace").textContent = count ? `${tr("References")}: ${count}` : tr("There's no way to the object");
     }
     draw();
     options(["a = null","b = null"],(i,button) => {
@@ -221,7 +221,7 @@ function objects(game) {
       button.disabled = true;
       draw();
     });
-    go.onclick = () => check(!refs.some(Boolean),"До Пикса ещё можно добраться. Удали оставшиеся ссылки.");
+    go.onclick = () => check(!refs.some(Boolean),tr("Peak can still be reached. Delete the remaining links."));
   } else if (id === "callPet") {
     function speak() { return this.name; }
     a.speak = b.speak = speak;
@@ -234,6 +234,6 @@ function objects(game) {
       $("trace").textContent = `this → ${i ? "b" : "a"} · ${calls.join(" → ")}`;
       [...table.children].forEach((el,j)=>el.classList.toggle("speaking",i===j));
     });
-    go.onclick = () => check(calls[0]===b.name && calls[1]===a.name,"Нужны два последних голоса: Люкс → Пикс.");
+    go.onclick = () => check(calls[0]===b.name && calls[1]===a.name,tr("Need two last voices: Lux → Peaks."));
   }
 }

@@ -1,6 +1,6 @@
 "use strict";
 
-const bot = `<svg class="bot" viewBox="0 0 70 70" role="img" aria-label="Робот">
+const bot = `<svg class="bot" viewBox="0 0 70 70" role="img" aria-label="${tr("Robot")}">
   <path d="M35 18V8" stroke="#cdfcea" stroke-width="4"/><circle cx="35" cy="6" r="5" fill="#ffda77"/>
   <rect x="4" y="26" width="62" height="21" rx="8" fill="#4abb9c"/>
   <rect x="11" y="14" width="48" height="43" rx="15" fill="#91ffda"/>
@@ -33,7 +33,7 @@ function robot(game) {
       }
       grid.append(tile);
     }
-    $("trace").textContent = mode === "final" ? `Поле ${walls === game.walls ? 1 : 2} из 2` : "Старт";
+    $("trace").textContent = mode === "final" ? `${tr("Field")} ${walls === game.walls ? 1 : 2} ${tr("of")} 2` : tr("Start here");
   }
   draw();
   const program = document.createElement("pre");
@@ -42,7 +42,7 @@ function robot(game) {
     ({goal,walls} = game);
     draw();
     $("feedback").textContent = "";
-    program.textContent = route.map(x => `${moves[x][1]}();`).join("\n") || "// Нажми стрелку";
+    program.textContent = route.map(x => `${moves[x][1]}();`).join("\n") || tr("// Push the arrow");
     go.disabled = !route.length;
   }
   if (mode === "route") {
@@ -55,7 +55,7 @@ function robot(game) {
         if (symbol === "⌫") route.pop();
         else if (route.length < limit) route.push(symbol);
         else {
-          $("feedback").textContent = `Лимит: ${limit}. Удали лишний шаг через ⌫.`;
+          $("feedback").textContent = `${tr("Limit")}: ${limit}. ${tr("Remove the extra step through")} ⌫.`;
           return;
         }
         edit();
@@ -88,18 +88,18 @@ function robot(game) {
     });
     assemble();
   } else if (mode === "sensor") {
-    program.innerHTML = `for (let i = 0; i < 3; i++) {\n  if (wall()) {\n    <select aria-label="При яме"><option>down</option><option>up</option><option>move</option></select>();\n  }\n  move();\n}`;
+    program.innerHTML = `for (let i = 0; i < 3; i++) {\n  if (wall()) {\n    <select aria-label="${tr("At the pit")}"><option>down</option><option>up</option><option>move</option></select>();\n  }\n  move();\n}`;
     programSteps = () => Array(3).fill([`?${program.querySelector("select").value}`, "move"]).flat();
     program.querySelector("select").onchange = () => { draw(); $("feedback").textContent = ""; };
   } else if (mode === "blank") {
-    program.innerHTML = `up();\nmove();\n<input aria-label="Имя команды" spellcheck="false" placeholder="…">();\nup();`;
+    program.innerHTML = `up();\nmove();\n<input aria-label="${tr("Team name")}" spellcheck="false" placeholder="…">();\nup();`;
     programSteps = () => ["up","move",program.querySelector("input").value.trim(),"up"];
   } else if (mode === "code" || mode === "final") {
     const editor = document.createElement("textarea");
     editor.rows = mode === "final" ? 4 : 6;
     editor.spellcheck = false;
     editor.autocapitalize = "off";
-    editor.setAttribute("aria-label","Код робота");
+    editor.setAttribute("aria-label",tr("Robot code"));
     editor.placeholder = "move();";
     editor.value = game.starter ?? "";
     program.replaceChildren(editor);
@@ -122,7 +122,7 @@ function robot(game) {
       return mode === "final" ? Array(4).fill(body).flat() : body;
     };
   } else if (mode === "loop") {
-    controls.insertAdjacentHTML("afterbegin",`<label>Шагов: <output></output><input type="range" min="1" max="6" value="2"></label>`);
+    controls.insertAdjacentHTML("afterbegin",`<label>${tr("Steps")}: <output></output><input type="range" min="1" max="6" value="2"></label>`);
     const range = controls.querySelector("input");
     range.oninput = () => {
       route = Array(range.valueAsNumber).fill("→");
@@ -146,14 +146,14 @@ function robot(game) {
       const [delta,command] = moves[arrow];
       const next = position + delta;
       count++;
-      const field = mode === "final" ? `Поле ${walls === game.walls ? 1 : 2} · ` : "";
-      $("trace").textContent = `${field}Шаг ${count} · ${conditional ? "wall() → true · " : ""}${command}()`;
+      const field = mode === "final" ? `${tr("Field")} ${walls === game.walls ? 1 : 2} · ` : "";
+      $("trace").textContent = `${field}${tr("Step")} ${count} · ${conditional ? "wall() → true · " : ""}${command}()`;
       if (!grid.children[next] || (Math.abs(delta) === 1 && Math.floor(next/5) !== Math.floor(position/5))) {
-        $("feedback").textContent = "Дальше край поля. Сократи путь.";
+        $("feedback").textContent = tr("Next is the edge of the field. Shorten the way.");
         break;
       }
       if (walls.includes(next)) {
-        $("feedback").textContent = `На шаге ${count} яма. Попробуй обойти её.`;
+        $("feedback").textContent = `${tr("On the move")} ${count} ${tr("pit. Try to get around her")}.`;
         break;
       }
       grid.children[position].classList.add("path");
@@ -163,8 +163,8 @@ function robot(game) {
       tone(340+count*45);
     }
     if ($("feedback").textContent) return false;
-    if (position !== goal) $("feedback").textContent = "Маршрут закончился не на звезде. Измени шаги.";
-    else if (game.limit && count > limit) $("feedback").textContent = `Цель достигнута за ${count} шагов. Сократи путь до ${limit}.`;
+    if (position !== goal) $("feedback").textContent = tr("The route didn't end on a star. Change the steps.");
+    else if (game.limit && count > limit) $("feedback").textContent = `${tr("Achievement for")} ${count} ${tr("step-step. Shorten the way to")} ${limit}.`;
     return !$("feedback").textContent;
   }
 
@@ -173,9 +173,9 @@ function robot(game) {
     const invalid = steps.findIndex(step => !directions.some(a => name(a) === step ||
       (mode === "sensor" || mode === "final") && `?${name(a)}` === step));
     if (invalid !== -1 || !steps.length || steps.length > 24) {
-      $("feedback").textContent = mode === "blank" ? "Впиши только имя команды без скобок." :
-        invalid !== -1 ? `Не распознана команда №${invalid+1}. Пиши каждую команду с новой строки, например up(); Условие целиком — в одной строке.` :
-        "Добавь команды. Лимит — 24 инструкции с учётом повторов.";
+      $("feedback").textContent = mode === "blank" ? tr("Enter only the team name without brackets.") :
+        invalid !== -1 ? `${tr("Unrecognized team")} №${invalid+1}. ${tr("Write each command from a new line, for example")} up(); ${tr("The whole condition - in one line")}.` :
+        tr("Add commands. Limit — 24 repetition-based instruction.");
       return;
     }
     lock(true);
@@ -184,7 +184,7 @@ function robot(game) {
     ({goal,walls} = game);
     let success = await play(steps);
     if (success && game.second) {
-      $("trace").textContent = "Первое поле пройдено! Проверяем второе…";
+      $("trace").textContent = tr("First field passed! Checking the second one…");
       await new Promise(resolve => setTimeout(resolve,800));
       if (!grid.isConnected) return;
       ({goal,walls} = game.second);
@@ -193,7 +193,7 @@ function robot(game) {
     if (!grid.isConnected) return;
     go.disabled = false;
     if (success) {
-      $("trace").textContent = "★ Звезда собрана";
+      $("trace").textContent = tr("★ Star assembled");
       win();
     } else {
       lock(false);

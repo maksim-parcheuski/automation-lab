@@ -2,44 +2,44 @@
 
 const archiveLessons = [
   {
-    id:"cleanLabel",name:"Этикетка",title:"Сними лишнее",
-    intro:"На пропуске должно остаться только NOVA. Выбери две операции. Точки на табло обозначают пробелы.",
-    hint:"Сначала убери пробелы по краям через trim(), затем переведи буквы в верхний регистр.",
-    win:"Методы возвращают новые строки. У исходной этикетки регистр и пробелы не изменились."
+    id:"cleanLabel",name:tr("Labeling"),title:tr("Take it off"),
+    intro:tr("The only thing that should stay on the pass is NOVA. Choose two operations. Points on the scoreboard indicate gaps."),
+    hint:tr("First, remove the gaps on the edges through trim(), Then translate the letters into the upper case."),
+    win:tr("Methods bring back new lines. In the original label, the register and spaces have not changed.")
   },
   {
-    id:"prefix",name:"Штамп",title:"Проверь начало строки",mode:"javascript",
-    intro:"Пропускай записи, которые начинаются с QA-. Одного совпадения в середине недостаточно. Регистр важен.",
+    id:"prefix",name:tr("Stamp"),title:tr("Check the beginning of the line"),mode:"javascript",
+    intro:tr("Skip records that begin with QA-. One coincidence in the middle is not enough. Register is important."),
     fn:"valid",starter:"function valid(code) {\n  return code.includes('QA-');\n}",
     tests:[["QA-42",true],["XQA-42",false],["qa-42",false],["",false],["QA-",true]],
-    hint:"includes ищет где угодно. Попробуй метод startsWith с тем же аргументом.",
-    win:"Строка XQA-42 отличила проверку префикса от поиска подстроки."
+    hint:tr("includes seek out. Try it out startsWith same-argued."),
+    win:tr("Line XQA-42 Distinguished prefix check from substring search.")
   },
   {
-    id:"roundLabel",name:"Точность",title:"Найди лишние цифры",
-    intro:"Выбери формат для экрана: ровно два знака после точки, даже у целых значений. В памяти исходные числа останутся прежними.",
-    hint:"toFixed(n) возвращает строку с n знаками после точки.",
-    win:"0.1 + 0.2 хранится не точно как 0.3. toFixed(2) подходит для отображения, но не меняет точность самой арифметики."
+    id:"roundLabel",name:tr("precision"),title:tr("Find the extra numbers"),
+    intro:tr("Choose the format for the screen: exactly two characters after the dot, even at integer values. In memory, the original numbers will remain the same."),
+    hint:tr("toFixed(n) returns n post-dot."),
+    win:tr("0.1 + 0.2 not stored exactly as 0.3. toFixed(2) suitable for display, but does not change the accuracy of the arithmetic.")
   },
   {
-    id:"validReading",name:"Показания",title:"Никаких пустых нулей",mode:"javascript",
-    intro:"Прими только строки, из которых получается конечное число. Пустую строку и одни пробелы отвергни. Строка «0» подходит.",
+    id:"validReading",name:tr("Testimonies"),title:tr("No empty zeros"),mode:"javascript",
+    intro:tr("Accept only strings that convert to finite numbers. Reject empty and whitespace-only strings. Accept '0'."),
     fn:"reading",starter:`function reading(text) {
   return Number.isFinite(Number(text));
 }`,
     tests:[["0",true],[" -2.5 ",true],["",false],["   ",false],["12px",false],["Infinity",false]],
-    hint:"До проверки числа добавь text.trim() !== '' &&. Number('') даёт 0.",
-    win:"Пустое значение и настоящий ноль могут выглядеть одинаково после преобразования. Поэтому сначала проверяют исходный ввод."
+    hint:tr("Before checking the number add text.trim() !== '' &&. Number('') giver 0."),
+    win:tr("Empty value and real zero may look the same after conversion. Therefore, first check the initial input.")
   },
   {
-    id:"zone",name:"Часы",title:"Вчера или сегодня?",
-    intro:"Запись сделана 1 января в 00:30 по UTC+03:00. Переведи часы на UTC. Добейся правильной даты и времени.",
-    hint:"Часы в UTC+03:00 опережают UTC на три часа. Переведи стрелки назад.",
-    win:"Один момент может попасть в разные дни. В ISO-строке Z означает UTC, а +03:00 — смещение на три часа."
+    id:"zone",name:tr("The clock"),title:tr("Yesterday or today?"),
+    intro:tr("Recorded 1 January 00:30 posture UTC+03:00. Transfer the clock to UTC. Get the right date and time."),
+    hint:tr("The clock in UTC+03:00 ahead UTC three-hour. Turn the arrows back."),
+    win:tr("One moment can happen on different days. V ISO-line Z signify UTC, and +03:00 — three-hour displacement.")
   },
   {
-    id:"elapsed",name:"Интервал",title:"Сколько прошло секунд?",mode:"javascript",
-    intro:"В паре две отметки времени в формате ISO. Вычти начало из конца и верни длительность в секундах.",
+    id:"elapsed",name:tr("Interval"),title:tr("How many seconds has it been?"),mode:"javascript",
+    intro:tr("Two timestamps in the format ISO. Subtract the beginning from the end and return the duration in seconds."),
     fn:"seconds",starter:`function seconds(pair) {
   const [start, end] = pair;
   return Date.parse(end) - Date.parse(start);
@@ -49,24 +49,24 @@ const archiveLessons = [
       [["2026-01-01T00:30:00+03:00","2025-12-31T21:30:00Z"],0],
       [["2025-12-31T23:59:58Z","2026-01-01T00:00:01Z"],3]
     ],
-    hint:"Date.parse возвращает миллисекунды. Заключи разность в скобки и раздели на 1000.",
-    win:"Вычитание временных меток учитывает и смену даты, и разные смещения часовых поясов."
+    hint:tr("Date.parse milliseconds. Enclose the difference in brackets and divide into 1000."),
+    win:tr("Subtracting time stamps takes into account the change of date and different time zone displacements.")
   },
   {
-    id:"packet",name:"Упаковка",title:"Что попадёт в JSON?",
-    intro:"Выбери поля, которые останутся после JSON.stringify. В объекте есть строка, ноль, undefined и null.",
-    hint:"Свойство со значением undefined пропадает при сериализации объекта. Ноль и null остаются.",
-    win:"JSON не хранит undefined. В объекте такое поле исчезает, а в массиве на его месте будет null."
+    id:"packet",name:tr("Packaging"),title:tr("What's in it JSON?"),
+    intro:tr("Choose the fields that will remain after JSON.stringify. There's a line in the object, zero, undefined and null."),
+    hint:tr("Properties with meaning undefined disappears when the object is serialized. Zero and null remain."),
+    win:tr("JSON storeless undefined. In the object, such a field disappears, and in the array in its place will be null.")
   },
   {
-    id:"weakKeys",name:"Кэш",title:"Не задерживай архив",
-    intro:"Нужно связать карточку с заметкой, не удерживая её в памяти одним только ключом. Выбери коллекцию и ключ, чтобы получить «готово».",
-    hint:"Map хранит сильную ссылку на ключ. WeakMap подходит для объекта, но не для его строкового имени.",
-    win:"Ключ WeakMap сравнивается по идентичности. Когда ключ больше нигде не нужен, сама коллекция не мешает его сборке."
+    id:"weakKeys",name:tr("Cash"),title:tr("Don't hold up the archives"),
+    intro:tr("Associate the card with a note without keeping the card alive solely as a key. Choose a collection and key to retrieve the note."),
+    hint:tr("Map keeps a strong reference to the key. WeakMap It is suitable for an object, but not for its string name."),
+    win:tr("Key key WeakMap matching. When the key is not needed anywhere else, the collection itself does not interfere with its assembly.")
   },
   {
-    id:"weakSeen",name:"Повтор",title:"Видели именно эту карточку?",mode:"javascript",
-    intro:"WeakSet хранит обработанные карточки. Проверь сам объект, а не копию. Две карточки могут иметь одинаковые имена.",
+    id:"weakSeen",name:tr("Repeat"),title:tr("You saw that card?"),mode:"javascript",
+    intro:tr("WeakSet deposits. Check the object itself, not the copy. Two cards may have the same name."),
     fn:"seen",starter:`function seen(repeat) {
   const a = { name: 'nova' };
   const b = repeat ? a : { ...a };
@@ -74,31 +74,31 @@ const archiveLessons = [
   return processed.has({ ...b });
 }`,
     tests:[[true,true],[false,false]],
-    hint:"Каждый литерал { ...b } создаёт новый объект. Передай в has саму переменную b.",
-    win:"WeakSet узнаёт ссылку, а не совпадающие свойства. Копия с тем же именем — другой объект."
+    hint:tr("Every literal { ...b } create a new object. Pass it in has variable b."),
+    win:tr("WeakSet It recognizes the link, not matching properties. A copy of the same name is another object.")
   },
   {
-    id:"decodePacket",name:"Финал",title:"Расшифруй пакет",mode:"javascript",
-    intro:"Пришла корректная JSON-строка. Верни поле id. Если поля нет или значение null, верни строку «нет». Не потеряй ноль.",
+    id:"decodePacket",name:tr("Final challenge"),title:tr("Decrypt the package"),mode:"javascript",
+    intro:tr("Parse the JSON string and return id. If id is missing or null, return 'missing'. Keep zero."),
     fn:"decode",starter:`function decode(text) {
-  // Преврати строку в объект
+  // Parse the string into an object
 }`,
-    tests:[['{"id":0}',0],['{"id":12}',12],['{"id":null}',"нет"],['{}',"нет"]],
-    hint:"Используй JSON.parse(text), прочитай .id и добавь ?? 'нет'.",
-    win:"Ты отделил чтение формата от проверки данных. В тестах API важно отличать строку ответа от разобранного объекта."
+    tests:[['{"id":0}',0],['{"id":12}',12],['{"id":null}',"missing"],['{}',"missing"]],
+    hint:tr("Use it JSON.parse(text), read .id and add ?? 'no'."),
+    win:tr("You separated format reading from data validation. In tests API It is important to distinguish the answer line from the disassembled object.")
   }
 ];
 lessons.push(...archiveLessons);
-worlds.push({title:"Архив",engine:"archive",icon:"▤",description:"Метки, показания, часы и пакеты JSON",ids:archiveLessons.map(g=>g.id)});
+worlds.push({title:tr("Archive"),engine:"archive",icon:"▤",description:tr("Tags, readings, clocks and packages JSON"),ids:archiveLessons.map(g=>g.id)});
 skills.push(
-  ["Строки и числа",["cleanLabel","prefix","roundLabel","validReading"],"Text_formatting",
-    "Проверь поле ввода с пробелами, пустой строкой и нулём. Сравни сырое значение и текст, который увидит пользователь."],
-  ["Время и обмен данными",["zone","elapsed","packet","decodePacket"],"Numbers_and_strings",
-    "Проверь ISO-метки с разными смещениями. При сравнении ответов API различай null и отсутствие поля."],
-  ["Слабые коллекции",["weakKeys","weakSeen"],"Keyed_collections",
-    "Привяжи служебные сведения к объекту страницы через WeakMap. Не строй проверки на том, когда сработает сборщик мусора."]
+  [tr("Lines and numbers"),["cleanLabel","prefix","roundLabel","validReading"],"Text_formatting",
+    tr("Check the input field with spaces, empty string and zero. Compare the raw value and the text that the user will see.")],
+  [tr("Time and data exchange"),["zone","elapsed","packet","decodePacket"],"Numbers_and_strings",
+    tr("Check ISO-misalignment. Comparison of answers API distinguish null lack of field.")],
+  [tr("Weak collections"),["weakKeys","weakSeen"],"Keyed_collections",
+    tr("Link service information to the object of the page through WeakMap. Don’t check when the garbage collector will work.")]
 );
-badges.push(["decodePacket","▤","Архивариус","Разобрать пакет без потери нуля"]);
+badges.push(["decodePacket","▤",tr("Archivarius"),tr("Disassemble a packet without losing zero")]);
 
 function archive(game) {
   if (game.mode === "javascript") return studio(game);
@@ -107,7 +107,7 @@ function archive(game) {
   const display = document.createElement("div");
   display.className = "output";
   scene.append(display);
-  go.textContent = "Проверить";
+  go.textContent = tr("Check it out");
   function check(message) {
     $("feedback").textContent = "";
     go.onclick = () => {
@@ -142,7 +142,7 @@ function archive(game) {
       const result = selected.reduce((text,i)=>text[methods[i]](),input);
       display.textContent = `${input.replaceAll(" ","·")}\n↓\n${result.replaceAll(" ","·")}`;
       code.textContent = JSON.stringify(input)+selected.map(i=>`.${methods[i]}()`).join("");
-      check(result === "NOVA" && selected.length === 2 ? "" : "Нужны две операции и ни одной точки на выходе.");
+      check(result === "NOVA" && selected.length === 2 ? "" : tr("You need two operations and no exit points."));
     }
     buttons(methods,i => {
       if (selected.includes(i)) selected.splice(selected.indexOf(i),1);
@@ -159,7 +159,7 @@ function archive(game) {
     const row = buttons(["0","1","2","3"],i=>{
       code.textContent = `value.toFixed(${i})`;
       display.textContent = inputs.map(n=>`${n} → "${n.toFixed(i)}"`).join("\n");
-      check(i===2 ? "" : "Нужно ровно две цифры после точки у каждого показания.");
+      check(i===2 ? "" : tr("You need exactly two digits after the dot of each reading."));
       return [i];
     });
     row.children[1].click();
@@ -175,10 +175,10 @@ function archive(game) {
       display.textContent = time.toISOString().slice(0,16).replace("T"," ");
       dial.style.setProperty("--hour",`${(time.getUTCHours()+0.5)*30}deg`);
       code.textContent = `const date = new Date(\n  "${iso}"\n);\ndate.toISOString();`;
-      $("trace").textContent = `Сдвиг: ${shift} ч`;
-      check(time.getTime()===target.getTime() ? "" : "Смещение +03:00 означает, что местные часы впереди UTC.");
+      $("trace").textContent = `${tr("Shift")}: ${shift} ${tr("h")}`;
+      check(time.getTime()===target.getTime() ? "" : tr("Displacement +03:00 This means that the local clock is ahead UTC."));
     };
-    const row = buttons(["−1 ч","+1 ч"],i=>{
+    const row = buttons([tr("−1 h"),tr("+1 h")],i=>{
       shift+=i ? 1 : -1;
       draw();
     });
@@ -192,13 +192,13 @@ function archive(game) {
     const actual = JSON.stringify(packet);
     function draw() {
       const chosen = keys.filter((_,i)=>selected.has(i));
-      display.textContent = `Твой прогноз:\n{ ${chosen.map(k=>`"${k}": ${JSON.stringify(packet[k])}`).join(", ")} }`;
+      display.textContent = `${tr("Your forecast")}:\n{ ${chosen.map(k=>`"${k}": ${JSON.stringify(packet[k])}`).join(", ")} }`;
       $("feedback").textContent = "";
       go.onclick = () => {
         if (chosen.join() === Object.keys(JSON.parse(actual)).join()) {
           display.textContent = actual;
           win();
-        } else $("feedback").textContent = "Проверь, чем undefined отличается от null и 0.";
+        } else $("feedback").textContent = tr("Check than that undefined different null and 0.");
       };
     }
     buttons(keys,i=>{
@@ -213,15 +213,15 @@ function archive(game) {
     let weak = false, objectKey = false;
     function draw() {
       const cache = weak ? new WeakMap() : new Map();
-      code.textContent = `const card = {name: "Nova"};\nconst cache = new ${weak ? "WeakMap" : "Map"}();\ncache.set(${objectKey ? "card" : "card.name"}, "готово");\ncache.get(card);`;
+      code.textContent = `const card = {name: "Nova"};\nconst cache = new ${weak ? "WeakMap" : "Map"}();\ncache.set(${objectKey ? "card" : "card.name"}, "${tr("ready")}");\ncache.get(card);`;
       if (weak && !objectKey) {
-        display.textContent = "TypeError · строка не подходит для ключа WeakMap";
-        check("Используй саму карточку, а не имя.");
+        display.textContent = tr("TypeError · line is not suitable for the key WeakMap");
+        check(tr("Use the card itself, not the name."));
         return;
       }
-      cache.set(objectKey ? card : card.name,"готово");
-      display.textContent = `cache.get(card) → ${cache.get(card)}\n${weak ? "Слабый ключ" : "Обычная коллекция"}`;
-      check(!objectKey ? "Ключ записи отличается от ключа чтения." : weak ? "" : "Заметка найдена, но Map удерживает ключ.");
+      cache.set(objectKey ? card : card.name,tr("ready"));
+      display.textContent = `cache.get(card) → ${cache.get(card)}\n${weak ? tr("Weak key") : tr("Ordinary collection")}`;
+      check(!objectKey ? tr("The key is different from the reading key.") : weak ? "" : tr("Note found, but Map keyhold."));
     }
     buttons(["Map","WeakMap"],i=>{ weak=!!i;draw();return [i]; }).children[0].click();
     buttons(["card.name","card"],i=>{ objectKey=!!i;draw();return [i]; }).children[0].click();

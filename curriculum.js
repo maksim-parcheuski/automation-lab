@@ -2,127 +2,127 @@
 
 // Article slug, original lesson label, suggested depth, available practice IDs.
 const curriculum = [
-  ["Введение", [
-    ["intro","Где работает JavaScript"],
-    ["manuals-specifications","Как читать спецификации и справочники"],
-    ["code-editors","Настройка редактора"],
-    ["devtools","Консоль разработчика"]
+  [tr("Introduction"), [
+    ["intro",tr("Where does he work JavaScript")],
+    ["manuals-specifications",tr("How to read specifications and directories")],
+    ["code-editors",tr("Setting up the editor")],
+    ["devtools",tr("Developer console")]
   ]],
-  ["Основы языка", [
-    ["hello-world","Первый запуск скрипта",0,["hello"]],
-    ["structure","Последовательность инструкций",0,["route","limit","blank","code"]],
-    ["strict-mode","Строгий режим · use strict",1,["strict"]],
-    ["variables","Переменные · let и const",0,["color","charge","rows"]],
-    ["types","Типы значений · string, number, boolean",0,["quotes","power","pair"]],
-    ["alert-prompt-confirm","Диалоги · alert, prompt, confirm",1,["hello","dialogs"]],
-    ["type-conversions","Приведение типов",0,["quotes","convert"]],
-    ["operators","Арифметика и операторы",0,["charge","rows","formula","double"]],
-    ["comparison","Сравнения и строгое равенство",0,["pair","threshold","switchLight"]],
-    ["ifelse","Выбор ветки · if, else и ?:",0,["sensor","final","powerUp"]],
-    ["logical-operators","Логика · &&, || и !",0,["both","alarm","invert"]],
-    ["nullish-coalescing-operator","Значение по умолчанию · ??",0,["defaultPower","beacon"]],
-    ["while-for","Циклы · for и while",0,["loop","repeat","final"]],
-    ["switch","Выбор варианта · switch",0,["channels"]],
-    ["function-basics","Вызовы, параметры и return",0,["step","dive","double"]],
-    ["function-expressions","Функции как значения",0,["functionValue"]],
-    ["arrow-functions-basics","Стрелочные функции",0,["powerUp","echo"]],
-    ["javascript-specials","Повторение основ языка",0,["beacon"]]
+  [tr("Basics of language"), [
+    ["hello-world",tr("First Script Launch"),0,["hello"]],
+    ["structure",tr("Sequence of instructions"),0,["route","limit","blank","code"]],
+    ["strict-mode",tr("Strict regime · use strict"),1,["strict"]],
+    ["variables",tr("Variables · let and const"),0,["color","charge","rows"]],
+    ["types",tr("Types of values · string, number, boolean"),0,["quotes","power","pair"]],
+    ["alert-prompt-confirm",tr("Dialogues · alert, prompt, confirm"),1,["hello","dialogs"]],
+    ["type-conversions",tr("Typeization"),0,["quotes","convert"]],
+    ["operators",tr("Arithmetic and operators"),0,["charge","rows","formula","double"]],
+    ["comparison",tr("Comparisons and strict equality"),0,["pair","threshold","switchLight"]],
+    ["ifelse",tr("Choice of branch · if, else and ?:"),0,["sensor","final","powerUp"]],
+    ["logical-operators",tr("Logic · &&, || and !"),0,["both","alarm","invert"]],
+    ["nullish-coalescing-operator",tr("Default value · ??"),0,["defaultPower","beacon"]],
+    ["while-for",tr("Cycles · for and while"),0,["loop","repeat","final"]],
+    ["switch",tr("Choice of option · switch"),0,["channels"]],
+    ["function-basics",tr("Challenges, parameters and return"),0,["step","dive","double"]],
+    ["function-expressions",tr("Functions as meanings"),0,["functionValue"]],
+    ["arrow-functions-basics",tr("Shooting functions"),0,["powerUp","echo"]],
+    ["javascript-specials",tr("Repeating the basics of language"),0,["beacon"]]
   ]],
-  ["Качество кода", [
-    ["debugging-chrome","Отладчик браузера и точки останова"],
-    ["coding-style","Единый стиль кода"],
-    ["comments","Полезные комментарии"],
-    ["ninja-code","Читаемость и антипаттерны"],
-    ["testing-mocha","Автотесты с Mocha"],
-    ["polyfills","Совместимость, полифилы и транспиляция",1]
+  [tr("Code quality"), [
+    ["debugging-chrome",tr("Browser debugger and breakpoint")],
+    ["coding-style",tr("Uniform code style")],
+    ["comments",tr("Useful comments")],
+    ["ninja-code",tr("Readability and anti-patterns")],
+    ["testing-mocha",tr("Auto-tests with Mocha")],
+    ["polyfills",tr("Compatibility, polyphiles and transpilation"),1]
   ]],
-  ["Объекты", [
-    ["object","Ключи и свойства объектов",0,["paintPet","petKey"]],
-    ["object-copy","Ссылки и копирование",0,["twins","nested","rescue"]],
-    ["garbage-collection","Достижимость и сборка мусора",1,["release"]],
-    ["object-methods","Методы и this",0,["callPet","petMaker"]],
-    ["constructor-new","Конструкторы и new",0,["petMaker"]],
-    ["optional-chaining","Безопасный доступ · ?.",0,["collar"]],
-    ["symbol","Уникальные ключи · Symbol",1,["tags"]],
-    ["object-toprimitive","Преобразование объекта в примитив",2,["petScore"]]
+  [tr("Facilities"), [
+    ["object",tr("Keys and properties of objects"),0,["paintPet","petKey"]],
+    ["object-copy",tr("References and copying"),0,["twins","nested","rescue"]],
+    ["garbage-collection",tr("Achievability and garbage collection"),1,["release"]],
+    ["object-methods",tr("Methods and this"),0,["callPet","petMaker"]],
+    ["constructor-new",tr("Constructors and new"),0,["petMaker"]],
+    ["optional-chaining",tr("Secure access · ?."),0,["collar"]],
+    ["symbol",tr("Unique keys · Symbol"),1,["tags"]],
+    ["object-toprimitive",tr("Transforming an object into a primitive"),2,["petScore"]]
   ]],
-  ["Встроенные типы и коллекции", [
-    ["primitives-methods","Методы примитивов",0,["cleanLabel","roundLabel"]],
-    ["number","Числа и точность вычислений",0,["roundLabel","validReading"]],
-    ["string","Обработка строк",0,["cleanLabel","prefix"]],
-    ["array","Массивы и порядок элементов",0,["beltIndex","beltQueue","echo"]],
-    ["array-methods","Обработка массивов · filter, map, reduce",0,["echo","beltFilter","beltMap","beltSum","beltSort","beltBatch"]],
-    ["iterable","Перебираемые объекты",1,["beltWalk"]],
-    ["map-set","Коллекции Map и Set",0,["beltSet","beltMapKeys"]],
-    ["weakmap-weakset","Слабые коллекции WeakMap и WeakSet",2,["weakKeys","weakSeen"]],
-    ["keys-values-entries","Object.keys, values и entries",0,["beltStock"]],
-    ["destructuring-assignment","Деструктуризация",0,["beltSwap"]],
-    ["date","Дата, время и часовые пояса",0,["zone","elapsed"]],
-    ["json","Сериализация · JSON и toJSON",0,["packet","decodePacket"]]
+  [tr("Built-in types and collections"), [
+    ["primitives-methods",tr("Primitive methods"),0,["cleanLabel","roundLabel"]],
+    ["number",tr("Numbers and accuracy of calculations"),0,["roundLabel","validReading"]],
+    ["string",tr("Line processing"),0,["cleanLabel","prefix"]],
+    ["array",tr("Arrays and order of elements"),0,["beltIndex","beltQueue","echo"]],
+    ["array-methods",tr("Array processing · filter, map, reduce"),0,["echo","beltFilter","beltMap","beltSum","beltSort","beltBatch"]],
+    ["iterable",tr("Removable objects"),1,["beltWalk"]],
+    ["map-set",tr("Collections Map and Set"),0,["beltSet","beltMapKeys"]],
+    ["weakmap-weakset",tr("Weak collections WeakMap and WeakSet"),2,["weakKeys","weakSeen"]],
+    ["keys-values-entries",tr("Object.keys, values and entries"),0,["beltStock"]],
+    ["destructuring-assignment",tr("Destructuring"),0,["beltSwap"]],
+    ["date",tr("Date, time and time zones"),0,["zone","elapsed"]],
+    ["json",tr("Serialization · JSON and toJSON"),0,["packet","decodePacket"]]
   ]],
-  ["Функции: углубление", [
-    ["recursion","Рекурсия и стек вызовов",1],
-    ["rest-parameters-spread","Остаточные параметры и spread"],
-    ["closure","Область видимости и замыкания"],
-    ["var","Область действия var",1],
-    ["global-object","Глобальный объект",1],
-    ["function-object","Свойства функций и именованные выражения",1],
-    ["new-function","Конструктор Function",2],
-    ["settimeout-setinterval","Таймеры · setTimeout и setInterval",0,["countdown"]],
-    ["call-apply-decorators","Декораторы, call и apply",1],
-    ["bind","Привязка контекста · bind",1],
-    ["arrow-functions","Контекст стрелочных функций",1]
+  [tr("Advanced functions"), [
+    ["recursion",tr("Recursion and call stack"),1],
+    ["rest-parameters-spread",tr("Residual parameters and spread")],
+    ["closure",tr("Sight and closure")],
+    ["var",tr("Scope of action var"),1],
+    ["global-object",tr("Global facility"),1],
+    ["function-object",tr("Functional properties and named expressions"),1],
+    ["new-function",tr("Builder Function"),2],
+    ["settimeout-setinterval",tr("Timers · setTimeout and setInterval"),0,["countdown"]],
+    ["call-apply-decorators",tr("Decorators, call and apply"),1],
+    ["bind",tr("Context-linking · bind"),1],
+    ["arrow-functions",tr("Context of arrow functions"),1]
   ]],
-  ["Настройка свойств", [
-    ["property-descriptors","Флаги и дескрипторы",1],
-    ["property-accessors","Геттеры и сеттеры",1]
+  [tr("Set-up of properties"), [
+    ["property-descriptors",tr("Flags and descriptors"),1],
+    ["property-accessors",tr("Getters and Setters"),1]
   ]],
-  ["Прототипы", [
-    ["prototype-inheritance","Цепочка прототипов",1],
-    ["function-prototype","Свойство F.prototype",1],
-    ["native-prototypes","Прототипы встроенных типов",1],
-    ["prototype-methods","Управление прототипами и словари",2]
+  [tr("Prototypes"), [
+    ["prototype-inheritance",tr("Prototype chain"),1],
+    ["function-prototype",tr("Properties F.prototype"),1],
+    ["native-prototypes",tr("Built-in prototypes"),1],
+    ["prototype-methods",tr("Prototype management and dictionaries"),2]
   ]],
-  ["Классы", [
-    ["class","Создание экземпляров класса"],
-    ["class-inheritance","Наследование и super"],
-    ["static-properties-methods","Статические члены",1],
-    ["private-protected-properties-methods","Инкапсуляция и приватные поля",1],
-    ["extend-natives","Расширение встроенных классов",2],
-    ["instanceof","Проверка instanceof",1],
-    ["mixins","Примеси · mixins",2]
+  [tr("Classes"), [
+    ["class",tr("Making copies of the class")],
+    ["class-inheritance",tr("Succession and super")],
+    ["static-properties-methods",tr("Static members"),1],
+    ["private-protected-properties-methods",tr("Encapsulation and Private Fields"),1],
+    ["extend-natives",tr("Expansion of built-in classes"),2],
+    ["instanceof",tr("Verification instanceof"),1],
+    ["mixins",tr("Impurities · mixins"),2]
   ]],
-  ["Ошибки", [
-    ["try-catch","Исключения · try, catch, finally",0,["landing"]],
-    ["custom-errors","Собственные классы ошибок",1,["fault"]]
+  [tr("Mistakes"), [
+    ["try-catch",tr("Exceptions · try, catch, finally"),0,["landing"]],
+    ["custom-errors",tr("Own classes of errors"),1,["fault"]]
   ]],
-  ["Асинхронность", [
-    ["callbacks","Обратные вызовы · callbacks",0,["callback"]],
-    ["promise-basics","Состояния Promise",0,["settle"]],
-    ["promise-chaining","Цепочки then",0,["chain"]],
-    ["promise-error-handling","Обработка отклонённых промисов",0,["recover","landing"]],
-    ["promise-api","Параллельные операции · Promise API",0,["parallel","allSignals"]],
-    ["promisify","Переход от callback к Promise",1,["bridge"]],
-    ["microtask-queue","Очередь микрозадач",1,["queue"]],
-    ["async-await","Асинхронные функции · async/await",0,["awaitSignal","landing","allSignals"]]
+  [tr("asynchronicity"), [
+    ["callbacks",tr("Callbacks · callbacks"),0,["callback"]],
+    ["promise-basics",tr("Conditions Promise"),0,["settle"]],
+    ["promise-chaining",tr("Chains then"),0,["chain"]],
+    ["promise-error-handling",tr("Handling rejected promissions"),0,["recover","landing"]],
+    ["promise-api",tr("Parallel operations · Promise API"),0,["parallel","allSignals"]],
+    ["promisify",tr("Transition from callback to Promise"),1,["bridge"]],
+    ["microtask-queue",tr("The queue of microtasks"),1,["queue"]],
+    ["async-await",tr("Asynchronous functions · async/await"),0,["awaitSignal","landing","allSignals"]]
   ]],
-  ["Генераторы и итерация", [
-    ["generators","Приостановка выполнения · yield",1],
-    ["async-iterators-generators","Асинхронные итераторы и генераторы",2]
+  [tr("Generators and iterations"), [
+    ["generators",tr("Suspension of implementation · yield"),1],
+    ["async-iterators-generators",tr("Asynchronous iterators and generators"),2]
   ]],
-  ["Модули", [
-    ["modules-intro","Границы модулей"],
-    ["import-export","Импорт и экспорт значений"],
-    ["modules-dynamic-imports","Динамическая загрузка · import()",1]
+  [tr("Modules"), [
+    ["modules-intro",tr("Module boundaries")],
+    ["import-export",tr("Import and export of values")],
+    ["modules-dynamic-imports",tr("Dynamic loading · import()"),1]
   ]],
-  ["Специальные темы", [
-    ["proxy","Перехват операций · Proxy и Reflect",2],
-    ["eval","Особенности eval",2],
-    ["currying-partials","Каррирование и частичное применение",2],
-    ["reference-type","Ссылочный тип спецификации",2],
-    ["bigint","Целые числа BigInt",1],
-    ["unicode","Unicode и внутреннее устройство строк",1],
-    ["weakref-finalizationregistry","WeakRef и FinalizationRegistry",2]
+  [tr("Special topics"), [
+    ["proxy",tr("Interception of operations · Proxy and Reflect"),2],
+    ["eval",tr("Features eval"),2],
+    ["currying-partials",tr("Carnation and partial application"),2],
+    ["reference-type",tr("Reference type of specification"),2],
+    ["bigint",tr("Integers BigInt"),1],
+    ["unicode",tr("Unicode and the interior of the lines"),1],
+    ["weakref-finalizationregistry",tr("WeakRef and FinalizationRegistry"),2]
   ]]
 ];
 
@@ -134,8 +134,8 @@ function lessonLink(id) {
   const link = document.createElement("button");
   const required = prerequisite(id);
   link.disabled = !!required;
-  link.textContent = `${done(id) ? "✓" : required ? "Закрыто ·" : "→"} ${byId.get(id).title}`;
-  if (required) link.title = `Сначала: ${byId.get(required).title}`;
+  link.textContent = `${done(id) ? "✓" : required ? tr("Locked ·") : "→"} ${byId.get(id).title}`;
+  if (required) link.title = `${tr("First")}: ${byId.get(required).title}`;
   link.onclick = () => openGame(id);
   return link;
 }
@@ -156,7 +156,7 @@ function renderResources(id) {
   $("resources").replaceChildren();
   const explanation = document.createElement("p");
   const [,,guide,example] = skills.find(([,ids]) => ids.includes(id));
-  explanation.textContent = `В работе QA: ${example}`;
+  explanation.textContent = `${tr("At work")} QA: ${example}`;
   $("resources").append(explanation,...links.map(article));
   const game = byId.get(id);
   if (worldAt(id).track) {
@@ -164,8 +164,8 @@ function renderResources(id) {
     link.href = guide + game.doc;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = worldAt(id).track==="radar" ? "Мутационное тестирование ↗" :
-      `Документация ${worldAt(id).track==="git" ? "Git" : "Playwright"} ↗`;
+    link.textContent = worldAt(id).track==="radar" ? tr("Mutational testing ↗") :
+      `${tr("Documentation")} ${worldAt(id).track==="git" ? "Git" : "Playwright"} ↗`;
     $("resources").append(link);
     return;
   }
@@ -173,7 +173,7 @@ function renderResources(id) {
   mdn.href = `https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/${guide}`;
   mdn.target = "_blank";
   mdn.rel = "noopener noreferrer";
-  mdn.textContent = "Руководство MDN ↗";
+  mdn.textContent = tr("Management MDN ↗");
   $("resources").append(mdn);
   if (byId.get(id).reading) {
     const extra = document.createElement("a");
@@ -212,10 +212,10 @@ function showCourse(track = "js") {
 
 function lessonFormat(id) {
   const game = byId.get(id);
-  if (game.fn || game.mode === "code" || game.mode === "final") return "Код";
-  if (game.predict) return "Прогноз";
-  if (game.sample) return "Разбор";
-  return "Эксперимент";
+  if (game.fn || game.mode === "code" || game.mode === "final") return tr("Code");
+  if (game.predict) return tr("Prediction");
+  if (game.sample) return tr("Review");
+  return tr("Experiment");
 }
 
 function renderCourse() {
@@ -226,14 +226,14 @@ function renderCourse() {
   const inFormat = id => !format || lessonFormat(id) === format;
   const covered = topics.filter(t => t.ids.length);
   const finished = covered.filter(t => t.ids.every(done));
-  $("coverage").textContent = `Разделов: ${curriculum.length} · Тем на javascript.info: ${topics.length} · С практикой: ${covered.length} · Все доступные задания выполнены: ${finished.length}. Уровни сложности — рекомендации для QA.`;
+  $("coverage").textContent = `${tr("Sections")}: ${curriculum.length} · ${tr("Topics on")} javascript.info: ${topics.length} · ${tr("With practice")}: ${covered.length} · ${tr("All available tasks completed")}: ${finished.length}. ${tr("Difficulty levels are suggestions for")} QA.`;
   $("sections").replaceChildren();
   for (const [section] of curriculum) {
     const matches = topics.filter(t => t.section === section &&
       `${section} ${t.title} ${t.slug} ${t.ids.map(id=>byId.get(id).title).join(" ")}`.toLowerCase().includes(search) &&
       (!depth || depth === t.level) &&
       (!format || t.ids.some(inFormat)) &&
-      (!status || (status === "Пройдено" ? finished.includes(t) : !finished.includes(t))));
+      (!status || (status === tr("Completed") ? finished.includes(t) : !finished.includes(t))));
     if (!matches.length) continue;
     const group = document.createElement("details");
     group.open = !!(search || status || depth || format);
@@ -245,7 +245,7 @@ function renderCourse() {
       row.className = "topic";
       const tag = document.createElement("small");
       const count = topic.ids.filter(done).length;
-      tag.textContent = `${topic.level} · ${topic.ids.length ? `Практика ${count}/${topic.ids.length}` : "В плане"}`;
+      tag.textContent = `${topic.level} · ${topic.ids.length ? `${tr("Practice")} ${count}/${topic.ids.length}` : tr("In the plan")}`;
       if (finished.includes(topic)) tag.className = "success";
       row.append(article(topic),tag);
       for (const id of topic.ids.filter(inFormat)) {
@@ -257,5 +257,5 @@ function renderCourse() {
     }
     $("sections").append(group);
   }
-  if (!$("sections").childElementCount) $("sections").textContent = "Нет совпадений. Измени запрос или фильтры.";
+  if (!$("sections").childElementCount) $("sections").textContent = tr("No match. Change the request or filters.");
 }

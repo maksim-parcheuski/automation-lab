@@ -8,6 +8,7 @@
 #crewNews{padding:10px 16px;border:1px solid #957949;border-radius:14px;background:#302738;max-height:190px;overflow:auto}
 #bridge #crewNews p{color:var(--gold);margin:5px 0}
 #bridge #cloud input{width:100%}
+.accessList{display:grid;gap:8px;min-width:0}
 #invitePrompt{color:var(--gold)}
 #bridge{max-width:900px;margin:auto}
 #bridgeTitle:focus{outline:none}
@@ -17,7 +18,20 @@
 #bridge button,#bridge input,#bridge select{max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
 #bridge input:not([type=checkbox]),#bridge textarea,#logNote textarea{padding:12px;background:#101022;border:1px solid var(--edge);border-radius:10px;color:white;font:inherit}
 #logNote textarea,#bridge textarea{display:block;margin:10px 0;resize:vertical;min-height:90px;width:100%}
+#askCaptain,#sos{color:#ffcfbf;border:1px solid #c77968;background:#3a2232}
+#askCaptain{margin:6px 0}
+#askCaptain.active,#sos:hover,#askCaptain:hover{background:#ffb299;color:#301823}
+#logNote .crewLinks{margin:12px 0 4px}
+#logNote #sosStatus{color:var(--gold)}
 #roster button{text-align:left;line-height:1.7}
+#fleetPlanets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px 4px;border-radius:16px;background:radial-gradient(ellipse at 70% 50%,#39245d,transparent 65%),#090d22}
+#fleetPlanets .planet{top:0;height:auto;min-height:170px;justify-content:flex-start;padding:10px 2px}
+#fleetPlanets .planet[aria-pressed=true]{background:#8cf3cc16;outline:1px solid var(--mint)}
+#fleetPlanets .planet small{color:var(--gold)}
+#fleetPlanets .planet>span:last-child{color:var(--mint);max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px}
+#fleetDetail{display:grid;gap:8px;scroll-margin:20px}
+#fleetDetail button{text-align:left;line-height:1.5}
+@media(max-width:680px){#fleetPlanets{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .crewRadar{display:flex;align-items:center;gap:18px}
 .crewRadar b{font-size:21px}
 .crewRadar p{margin:4px 0}

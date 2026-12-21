@@ -1,10 +1,10 @@
 "use strict";
 
 function orbs() {
-  scene.innerHTML = `<div class="orbs"><div><div class="orb"><i style="width:70%;--color:gold"></i></div>Образец</div>
-    <div><div class="orb"><i id="copy"></i></div>Твоя копия</div></div>`;
-  controls.innerHTML = `<label>Размер <input id="size" type="range" min="10" max="100" step="10" value="40"></label>
-    <label>Цвет <select id="color"><option value="tomato">Красный</option><option value="gold">Золотой</option><option value="cyan">Голубой</option></select></label><pre></pre>`;
+  scene.innerHTML = `<div class="orbs"><div><div class="orb"><i style="width:70%;--color:gold"></i></div>${tr("Sample")}</div>
+    <div><div class="orb"><i id="copy"></i></div>${tr("Your copy")}</div></div>`;
+  controls.innerHTML = `<label>${tr("Size")} <input id="size" type="range" min="10" max="100" step="10" value="40"></label>
+    <label>${tr("Colour")} <select id="color"><option value="tomato">${tr("Red")}</option><option value="gold">${tr("Golden")}</option><option value="cyan">${tr("Blue")}</option></select></label><pre></pre>`;
   function update() {
     const size = $("size").value;
     const color = $("color").value;
@@ -15,11 +15,11 @@ function orbs() {
   }
   $("size").oninput = $("color").onchange = update;
   update();
-  go.textContent = "Сравнить";
+  go.textContent = tr("Compare");
   go.onclick = () => {
     const size = $("size").valueAsNumber;
-    if (size !== 70) $("feedback").textContent = size < 70 ? "Копия меньше образца." : "Копия больше образца.";
-    else if ($("color").value !== "gold") $("feedback").textContent = "Размер совпал. Осталось подобрать цвет.";
+    if (size !== 70) $("feedback").textContent = size < 70 ? tr("Copy smaller than sample.") : tr("Copy larger than sample.");
+    else if ($("color").value !== "gold") $("feedback").textContent = tr("Size matched. It's all about picking up the color.");
     else win();
   };
 }
@@ -65,56 +65,56 @@ function experiment(mode) {
 
   switch (mode) {
     case "charge":
-      choice("Оператор",["-","+"]);
-      choice("Количество",[1,2,3,4]);
+      choice(tr("Operator"),["-","+"]);
+      choice(tr("Number of"),[1,2,3,4]);
       evaluate = (op,n) => {
         const result = op === "+" ? 4+n : 4-n;
         code.textContent = `const start = 4;\nlet light = start ${op} ${n};`;
-        lights(result,8,4,`Горит: ${result} · Цель: 7`);
-        return result === 7 ? "" : result < 7 ? "Пока не хватает огней." : "Один лишний огонь.";
+        lights(result,8,4,`${tr("horite")}: ${result} · ${tr("Purpose")}: 7`);
+        return result === 7 ? "" : result < 7 ? tr("Not enough lights yet.") : tr("One extra fire.");
       };
       break;
     case "rows":
-      choice("Ряды",[1,2,3,4]);
+      choice(tr("Rows"),[1,2,3,4]);
       evaluate = rows => {
         code.textContent = `let rows = ${rows};\nlet light = rows * 3;`;
         lights(rows*3,12,3,`${rows} × 3 = ${rows*3}`);
-        return rows === 4 ? "" : "Остались пустые места. Добавь ряд.";
+        return rows === 4 ? "" : tr("There are empty seats left. Add a row.");
       };
       break;
     case "string":
-      choice("Первое значение",["2",2]);
-      choice("Второе значение",[3,"3"]);
+      choice(tr("First-rate"),["2",2]);
+      choice(tr("Second importance"),[3,"3"]);
       evaluate = (a,b) => {
         const result = a+b;
         code.textContent = `let a = ${JSON.stringify(a)};\nlet b = ${JSON.stringify(b)};\na + b`;
         if (typeof result === "string") {
-          scene.innerHTML = `<div class="digits">${JSON.stringify(result)}</div><div>string · строка</div>`;
-          return "Получился текст. Проверь кавычки у обоих значений.";
+          scene.innerHTML = `<div class="digits">${JSON.stringify(result)}</div><div>string · ${tr("line")}</div>`;
+          return tr("It's a text. Check the quotation marks for both values.");
         }
-        lights(result,5,5,"5 · number · число");
+        lights(result,5,5,tr("5 · number · number"));
         return "";
       };
       break;
     case "boolean":
-      choice("Питание",[false,true]);
+      choice(tr("Nutrition"),[false,true]);
       evaluate = on => {
         code.textContent = `let power = ${on};`;
-        lights(Number(on),1,1,on ? "Включено" : "Выключено");
-        return on ? "" : "Питание выключено. Смени значение power.";
+        lights(Number(on),1,1,on ? tr("Included") : tr("Off"));
+        return on ? "" : tr("Power is off. Change the meaning power.");
       };
       break;
     case "strict":
-      choice("Второе значение",[7,"8","7"]);
+      choice(tr("Second importance"),[7,"8","7"]);
       evaluate = value => {
         const equal = "7" === value;
         code.textContent = `"7" === ${JSON.stringify(value)}`;
-        lights(Number(equal),1,1,`string и ${typeof value} → ${equal}`);
-        return equal ? "" : value === 7 ? "У значений разные типы." : "Тип совпал, а текст отличается.";
+        lights(Number(equal),1,1,`string ${tr("and")} ${typeof value} → ${equal}`);
+        return equal ? "" : value === 7 ? tr("The values are different types.") : tr("Type matched and text differed.");
       };
       break;
     case "threshold":
-      choice("Сравнение",[">",">=","===","<"]);
+      choice(tr("Comparison"),[">",">=","===","<"]);
       evaluate = op => {
         code.textContent = `let power = signal ${op} 5;`;
         const compare = {">":n=>n>5, ">=":n=>n>=5, "===":n=>n===5, "<":n=>n<5};
@@ -132,18 +132,18 @@ function experiment(mode) {
           panel.append(bulb);
         }
         const wrong = signals.find(n=>compare[op](n) !== (n>=5));
-        return wrong ? `Проверь сигнал ${wrong}. Лампа должна ${wrong<5 ? "погаснуть" : "гореть"}.` : "";
+        return wrong ? `${tr("Check the signal")} ${wrong}. ${tr("The lamp should")} ${wrong<5 ? tr("fade out") : tr("burn")}.` : "";
       };
       break;
     case "formula": {
-      code.innerHTML = `let light = <input id="formula" aria-label="Выражение" maxlength="24" value="n + 2" spellcheck="false" autocapitalize="off">;`;
+      code.innerHTML = `let light = <input id="formula" aria-label="${tr("Expression")}" maxlength="24" value="n + 2" spellcheck="false" autocapitalize="off">;`;
       const input = code.querySelector("input");
       input.oninput = update;
       evaluate = () => {
         const match = input.value.trim().match(/^(n|[0-9])\s*([+*-])\s*(n|[0-9])$/);
         if (!match) {
-          scene.textContent = "Введи выражение, например n + 1";
-          return "Используй два значения (n или цифру) и знак +, - или *.";
+          scene.textContent = tr("Enter an expression, for example n + 1");
+          return tr("Use two meanings (n or number) and sign +, - or *.");
         }
         const [,left,op,right] = match;
         let error = "";
@@ -153,12 +153,12 @@ function experiment(mode) {
           const result = op === "+" ? a+b : op === "-" ? a-b : a*b;
           if (result < 0 || result > 12) {
             const warning = document.createElement("div");
-            warning.textContent = `n = ${n} → ${result} · Вне шкалы 0–12 · Цель: ${2*n}`;
+            warning.textContent = `n = ${n} → ${result} · ${tr("Off the scale")} 0–12 · ${tr("Purpose")}: ${2*n}`;
             scene.append(warning);
           } else {
-            lights(result,Math.max(result,2*n),4,`n = ${n} → ${result} · Цель: ${2*n}`);
+            lights(result,Math.max(result,2*n),4,`n = ${n} → ${result} · ${tr("Purpose")}: ${2*n}`);
           }
-          if (result !== 2*n && !error) error = `При n = ${n} нужно получить ${2*n}, а не ${result}.`;
+          if (result !== 2*n && !error) error = `${tr("Primary")} n = ${n} ${tr("need to")} ${2*n}, ${tr("not")} ${result}.`;
         }
         return error;
       };
@@ -175,7 +175,7 @@ function experiment(mode) {
       else win();
     };
   }
-  go.textContent = "Проверить";
+  go.textContent = tr("Check it out");
   update();
 }
 
@@ -205,29 +205,29 @@ function machine(mode) {
       group.append(button);
     }
   }
-  options("Вход",[-3,-1,0,2,5],input,n => input=n);
-  if (testing) options("Ожидаемый ответ",[-6,-2,0,4,10],expected,n => expected=n);
+  options(tr("Entrance"),[-3,-1,0,2,5],input,n => input=n);
+  if (testing) options(tr("Expected response"),[-6,-2,0,4,10],expected,n => expected=n);
   const code = document.createElement("pre");
   controls.append(code);
   function update() {
     code.textContent = testing ? `expect(double(${input})).toBe(${expected});` : `double(${input})`;
   }
   update();
-  go.textContent = testing ? "▶  Запустить тест" : "Проверить число";
+  go.textContent = testing ? tr("▶  Run the test") : tr("Check the number");
   go.onclick = () => {
     const actual = broken(input);
     const target = correct(input);
     if (!testing) {
       output.textContent = `${input} → ? → ${actual}`;
-      $("trace").textContent = `Ожидалось: ${input} × 2 = ${target}`;
+      $("trace").textContent = `${tr("Expected")}: ${input} × 2 = ${target}`;
       if (actual !== target) win();
-      else $("feedback").textContent = "Здесь ответ правильный. Попробуй другое число.";
+      else $("feedback").textContent = tr("Here's the right answer. Try another number.");
       return;
     }
-    const verdict = n => `${n} · ${n === expected ? "✓ прошёл" : "✗ упал"}`;
-    output.textContent = `Исправная: ${verdict(target)}\nСломанная: ${verdict(actual)}`;
-    if (target !== expected) $("feedback").textContent = "Тест отклонил верный ответ. Проверь ожидаемое число.";
-    else if (actual === expected) $("feedback").textContent = "Обе машины прошли тест. Выбери вход, который их различает.";
+    const verdict = n => `${n} · ${n === expected ? tr("✓ passed") : tr("✗ fell")}`;
+    output.textContent = `${tr("Correct")}: ${verdict(target)}\n${tr("Broken")}: ${verdict(actual)}`;
+    if (target !== expected) $("feedback").textContent = tr("Test rejects correct answer. Check the expected number.");
+    else if (actual === expected) $("feedback").textContent = tr("Both cars passed the test. Choose an entrance that distinguishes them.");
     else win();
   };
 }

@@ -1,111 +1,111 @@
 "use strict";
 
 addWorkshop({
-  title:"Стартовая площадка",icon:"⌁",badge:"Ревьюер",
-  description:"Инструменты, отладка и первое ревью теста",
-  guide:"Introduction",example:"Сначала воспроизведи сбой и сохрани входные данные. После исправления повтори тот же тест.",
+  title:tr("Launch pad"),icon:"⌁",badge:tr("Reviewer"),
+  description:tr("Tools, debugging and the first test review"),
+  guide:"Introduction",example:tr("First reproduce the failure and save the input data. After correction, repeat the same test."),
   items:[
     {
-      topic:"intro",name:"Среда",title:"Один язык, две среды",
-      intro:"Переносим скрипт из браузера в обычный Node.js без библиотек. Какая строка требует браузерную страницу?",
+      topic:"intro",name:tr("Wednesday"),title:tr("One language, two environments"),
+      intro:tr("Transfer the script from the browser to the usual Node.js libraryless. What line requires a browser page?"),
       sample:`const n = 3;
 const label = String(n);
 document.title = label;`,
       options:["const n = 3;","const label = String(n);","document.title = label;"],answer:2,
-      misses:["Объявление переменной работает в обеих средах.","String доступен в самом языке."],
-      hint:"У браузера есть документ со страницей, у обычного процесса Node.js его нет.",
-      win:"Сам язык не создаёт document. Этот объект даёт браузерная среда."
+      misses:[tr("Variable declaration works in both environments."),tr("String available in language.")],
+      hint:tr("The browser has a document with a page, the usual process Node.js He's gone."),
+      win:tr("Language doesn't make it document. This object gives you a browser environment.")
     },
     {
-      topic:"manuals-specifications",name:"Источники",title:"Проверь совет ИИ",
-      intro:"ИИ утверждает, что sort() не меняет массив. Где быстрее всего найти описание метода с примерами и предупреждением о мутации?",
+      topic:"manuals-specifications",name:tr("Sources"),title:tr("Check the AI's advice"),
+      intro:tr("The AI claims that sort() stacked. Where is the fastest way to find a description of the method with examples and a mutation warning?"),
       sample:`const a = [2, 1];
 const b = a.sort();
-// a осталось [2, 1]?`,
-      options:["Справка MDN по Array.prototype.sort","Настройки форматтера","Справка по оператору const"],answer:0,
-      misses:["","Форматтер меняет оформление, а не поведение метода.","const не запрещает менять содержимое массива."],
-      hint:"Ищи по имени метода, а не по ключевому слову объявления.",
-      win:"MDN удобен для примеров, спецификация ECMAScript — для точного алгоритма. sort меняет массив и возвращает его же.",
-      reading:["https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort","Проверить по MDN: sort"]
+// a ${tr("left")} [2, 1]?`,
+      options:[tr("Reference MDN posture Array.prototype.sort"),tr("Formatter settings"),tr("Operator's certificate const")],answer:0,
+      misses:["",tr("Formatter changes the design, not the behavior of method."),tr("const does not prohibit changing the contents of the array.")],
+      hint:tr("Look for the method name, not the ad keyword."),
+      win:tr("MDN Useful for example, the specification ECMAScript — precision-coded. sort It changes the array and returns it."),
+      reading:["https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort",tr("Check by MDN: sort")]
     },
     {
-      topic:"code-editors",name:"Редактор",title:"Дополни вызов",fn:"normalize",
-      intro:"Редактор подсветил ключевое слово, но скобка потерялась. Запусти пример, исправь синтаксис и повтори запуск через Ctrl или ⌘ + Enter.",
+      topic:"code-editors",name:tr("Editorial"),title:tr("Complement the challenge"),fn:"normalize",
+      intro:tr("The editor highlighted the keyword, but the bracket was lost. Run the example, fix the syntax and repeat the run through Ctrl or ⌘ + Enter."),
       starter:`function normalize(text) {
   return text.trim(;
 }`,
       tests:[[" a ","a"],["   ",""],["QA","QA"]],
-      hint:"У вызова trim() должна быть закрывающая скобка перед точкой с запятой.",
-      win:"Подсветка помогает читать, но синтаксис проверяет движок. Код сохраняется в браузере."
+      hint:tr("At the call trim() There must be a closing bracket before the semicolon."),
+      win:tr("Backlight helps to read, but syntax checks engine. The code is saved in the browser.")
     },
     {
-      topic:"devtools",name:"Консоль",title:"Что покажет консоль?",
-      intro:"Симулятор консоли: предскажи значение строки return. Обрати внимание на тип результата.",
+      topic:"devtools",name:tr("Console"),title:tr("What the console will show?"),
+      intro:tr("Console simulator: Predict the value of the line return. Pay attention to the type of result."),
       sample:`const input = "42";
 return typeof input;`,predict:true,options:["number","string","object"],
-      hint:"Кавычки задают строку. typeof возвращает название типа.",
-      win:"Попробуй тот же эксперимент в Console браузера: typeof \"42\". Консоль вычисляет выражение без return."
+      hint:tr("The quotation marks set the line. typeof type-name."),
+      win:tr("Try the same experiment in the same way Console browser: typeof \"42\". Console computes expression without return.")
     },
     {
-      topic:"debugging-chrome",name:"Пауза",title:"Поймай изменение",
-      intro:"Модель отладчика. Нужно увидеть значение x после удвоения, но до вычитания. Перед какой строкой поставить точку останова?",
+      topic:"debugging-chrome",name:tr("Pause"),title:tr("Catch the change"),
+      intro:tr("Debugger model. We need to see the value x after doubling, but before subtraction. Before which line to put the stop point?"),
       sample:"1   let x = 3;\n2   x *= 2;\n3   x -= 1;\n4   console.log(x);",
-      options:["Строка 2","Строка 3","Строка 4"],answer:1,
-      misses:["Пауза до умножения: x = 3.","","Вычитание уже выполнено: x = 5."],
-      hint:"Отладчик останавливается перед выполнением отмеченной строки.",
-      win:"При паузе перед строкой 3 значение x равно 6. В DevTools его можно увидеть в Scope."
+      options:[tr("Line 2"),tr("Line 3"),tr("Line 4")],answer:1,
+      misses:[tr("Pause before multiplication: x = 3."),"",tr("Subtraction already done: x = 5.")],
+      hint:tr("The debugger stops before executing the marked line."),
+      win:tr("Pause before the line 3 significance x equally 6. V DevTools It can be seen in Scope.")
     },
     {
-      topic:"coding-style",name:"Стиль",title:"Выбери понятное имя",
-      intro:"В проекте логические переменные называют с is или has и используют camelCase. Как назвать результат?",
+      topic:"coding-style",name:tr("Style"),title:tr("Choose a clear name"),
+      intro:tr("The logical variables are called is or has use camelCase. How to name the result?"),
       sample:`const x = cart.length === 0;
 if (x) showEmptyMessage();`,
       options:["cart_count","hasItems","isCartEmpty"],answer:2,
-      misses:["Это не число, а логическое значение. Имя ещё и не в camelCase.","hasItems говорит об обратном: при пустой корзине x истинно."],
-      hint:"Подставь пустую корзину. Имя должно при этом читаться как истинное утверждение.",
-      win:"isCartEmpty сообщает и тип результата, и смысл проверки."
+      misses:[tr("It is not a number, but a logical value. It's not a name yet camelCase."),tr("hasItems He says the opposite: with an empty basket x truthfully.")],
+      hint:tr("Put the empty basket in. The name must be read as a true statement."),
+      win:tr("isCartEmpty The type of result and the meaning of the test.")
     },
     {
-      topic:"comments",name:"Смысл",title:"Оставь одну заметку",
-      intro:"По договору внешний сервис принимает не более 20 записей за запрос. Какой комментарий поможет не сломать интеграцию при рефакторинге?",
+      topic:"comments",name:tr("Meaning"),title:tr("Leave one note"),
+      intro:tr("Under the contract, the external service accepts no more 20 request. What Comment Will Help You Not Break Integration When Refactoring?"),
       sample:`const batchSize = 20;
 send(rows.slice(0, batchSize));`,
-      options:["// Лимит API: до 20 записей за запрос","// Создаём константу","// Режем массив"],answer:0,
-      misses:["","Объявление уже видно в коде.","slice видно в коде. Причина ограничения остаётся загадкой."],
-      hint:"Полезная заметка объясняет причину решения.",
-      win:"Ограничение внешнего сервиса нельзя узнать из синтаксиса. Именно его стоило записать."
+      options:[tr("// Limit API: before 20 request"),tr("// Create a constant"),tr("// Cut the array")],answer:0,
+      misses:["",tr("The announcement is already visible in the code."),tr("slice codewise. The reason for the restriction remains a mystery.")],
+      hint:tr("A useful note explains the reason for the decision."),
+      win:tr("Restrictions on external services cannot be learned from syntax. That's the one that should have been written down.")
     },
     {
-      topic:"ninja-code",name:"Рефакторинг",title:"Распутай отрицания",fn:"canEnter",
-      intro:"Автор запутался в отрицаниях. Верни true только для активного и не заблокированного профиля.",
+      topic:"ninja-code",name:tr("Refactoring"),title:tr("Unravel the denials"),fn:"canEnter",
+      intro:tr("Author tangled in denials. Verney true Only for active and non-blocked profiles."),
       starter:`function canEnter(user) {
   return !(!user.active && user.blocked);
 }`,
       tests:[[{active:true,blocked:false},true],[{active:false,blocked:false},false],[{active:true,blocked:true},false],[{active:false,blocked:true},false]],
-      hint:"Прочитай правило слева направо: user.active && !user.blocked.",
-      win:"Четыре комбинации двух флагов помогли проверить, что условие выражает нужное правило."
+      hint:tr("Read the rule from left to right: user.active && !user.blocked."),
+      win:tr("Four combinations of the two flags helped verify that the condition expresses the desired rule.")
     },
     {
-      topic:"testing-mocha",name:"Тест",title:"Зелёный тест без проверки",
-      intro:"Ревью фрагмента Mocha. Утверждение assert.equal доступно. Какая строка вместо комментария обнаружит ошибку?",
+      topic:"testing-mocha",name:tr("Test"),title:tr("Green test without verification"),
+      intro:tr("Revision of the fragment Mocha. Adoption assert.equal readily available. Which line instead of a comment will find an error?"),
       sample:`function twice(n) { return n + 2; }
-it("удваивает тройку", () => {
-  // проверка
+it("${tr("doubles")}", () => {
+  // ${tr("check-up")}
 });`,
       options:["twice(3);","assert.equal(twice(3), 6);","assert.equal(twice(2), 4);"],answer:1,
-      misses:["Один вызов ничего не проверяет. Возвращённое число не сравнивается с ожидаемым.","","Для двойки сложение и удвоение дают 4. Ошибка останется незамеченной."],
-      hint:"Нужны и подходящий вход, и сравнение. Какое число вернёт twice(3)?",
-      win:"Функция возвращает 5 вместо 6. Хороший тест падает на сломанной реализации. Это разбор примера, не запуск Mocha."
+      misses:[tr("One call doesn't check anything. The returned number is not compared to the expected number."),"",tr("For two, addition and doubling give 4. The mistake will go unnoticed.")],
+      hint:tr("You need an appropriate entrance and a comparison. What number will return twice(3)?"),
+      win:tr("The function returns 5 instead 6. A good test falls on a broken implementation. This is an example, not a launch Mocha.")
     },
     {
-      topic:"polyfills",name:"Версии",title:"Старый браузер",
-      intro:"После сборки старый браузер уже читает синтаксис, но метод at отсутствует. Что добавить для совместимости без изменения вызова?",
+      topic:"polyfills",name:tr("Versions"),title:tr("Old browser"),
+      intro:tr("After the build, the old browser already reads the syntax, but the method at missing. What to add for compatibility without changing the call?"),
       sample:`[1, 2].at(-1);
 // TypeError: ...at is not a function`,
-      options:["Сменить отступы","Включить строгий режим","Подключить полифил Array.prototype.at"],answer:2,
-      misses:["Отступы не добавляют методы.","Строгий режим не создаёт недостающие API."],
-      hint:"Транспиляция меняет синтаксис. Здесь нужен отсутствующий метод.",
-      win:"Полифил добавляет реализацию метода. После подключения проверь поведение на самой старой поддерживаемой версии."
+      options:[tr("Replace the indentations"),tr("Strict regimen"),tr("Connect the polyfill Array.prototype.at")],answer:2,
+      misses:[tr("Retreats don't add methods."),tr("A strict regime does not create the missing API.")],
+      hint:tr("Transpilation changes syntax. There's a missing method here."),
+      win:tr("Polyphile adds to the implementation of the method. Once connected, check the behavior on the oldest supported version.")
     }
   ]
 });

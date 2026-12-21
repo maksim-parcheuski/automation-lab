@@ -12,13 +12,13 @@ const engines = {
 };
 $("sound").onclick = () => {
   if (!window.AudioContext) {
-    $("sound").textContent = "Звук недоступен";
+    $("sound").textContent = tr("No sound available");
     return;
   }
   audio ??= new AudioContext();
   const enabled = $("sound").getAttribute("aria-pressed") !== "true";
   $("sound").setAttribute("aria-pressed", enabled);
-  $("sound").textContent = enabled ? "Звук: вкл" : "Звук: выкл";
+  $("sound").textContent = enabled ? tr("Sound: on") : tr("Sound: off");
   tone(520);
 };
 function tone(frequency) {
@@ -50,7 +50,7 @@ function showMap() {
   const resume = resumeLesson();
   $("resume").hidden = !resume;
   if (resume) {
-    $("resume").textContent = `Продолжить · ${worldAt(resume).title} / ${byId.get(resume).name} →`;
+    $("resume").textContent = `${tr("Continue")} · ${worldAt(resume).title} / ${byId.get(resume).name} →`;
     $("resume").onclick = () => flyTo(resume);
   }
   const art = {robot:bot, sandbox:'<span class="paint"></span>', machine:'<span class="mystery">?</span>',
@@ -63,8 +63,8 @@ function showMap() {
     const next = ids.find(id => !done(id)) ?? ids[0];
     const required = prerequisite(next);
     card.disabled = !!required;
-    const action = required ? `Сначала «${byId.get(required).name}» · ${worldAt(required).title}` :
-      full ? "✓ Пройдено · Повторить" : count ? `Продолжить · ${byId.get(next).name}` : "Начать";
+    const action = required ? `${tr("First")} «${byId.get(required).name}» · ${worldAt(required).title}` :
+      full ? tr("✓ Completed · Replay") : count ? `${tr("Continue")} · ${byId.get(next).name}` : tr("Start");
     const track = worldAt(next).track ?? engine;
     card.innerHTML = `<span class="sky ${track}-sky" aria-hidden="true">${art[engine] ?? `<span class="worldIcon">${icon}</span>`}</span>
       <span class="worldTitle">${title}<small>★ ${count}/${ids.length}</small></span>
@@ -90,7 +90,7 @@ function showMap() {
   $("earned").textContent = `${badges.filter(([i]) => done(i)).length}/${badges.length}`;
   $("badges").innerHTML = badges.map(([i,icon,title,task]) =>
     `<div class="badge ${done(i) ? "won" : ""}"><b aria-hidden="true">${icon}</b>
-    <div>${title}${done(i) ? " · Получено" : ""}<small>${task}</small></div></div>`).join("");
+    <div>${title}${done(i) ? tr(" · Got it") : ""}<small>${task}</small></div></div>`).join("");
   if (current !== undefined || document.activeElement === $("home")) {
     $("mapTitle").focus({preventScroll:true});
     window.scrollTo(0,0);
@@ -131,9 +131,9 @@ function win() {
   lock(true);
   $("feedback").className = "success";
   $("feedback").textContent = `★ ${byId.get(current).win}`;
-  if (reward) $("feedback").append(`\n\n🏆 Новое достижение: ${reward[2]}`);
+  if (reward) $("feedback").append(`\n\n🏆 ${tr("A new achievement")}: ${reward[2]}`);
   if (journal && byId.get(current).discuss) {
-    $("feedback").append(node("p",byId.get(current).discuss),action("Объяснить капитану",()=>{
+    $("feedback").append(node("p",byId.get(current).discuss),action(tr("Explain to the captain"),()=>{
       $("logNote").open = true;
       $("reflection").focus();
     }));
@@ -145,8 +145,8 @@ function win() {
     const route = activeRoute.ids;
     next = activeRoute.replay ? route[route.indexOf(current)+1] : nextRouteMission(route);
   }
-  go.textContent = activeRoute ? next ? `Дальше · ${byId.get(next).name} →` : "✓ Маршрут пройден →" :
-    next ? "Дальше →" : "Карта миров →";
+  go.textContent = activeRoute ? next ? `${tr("Next")} · ${byId.get(next).name} →` : tr("✓ Route complete →") :
+    next ? tr("Next →") : tr("World map →");
   go.onclick = next ? () => openGame(next) : showMap;
 }
 
@@ -168,7 +168,7 @@ function openGame(index) {
   $("routeLabel").hidden = !activeRoute;
   if (activeRoute) {
     const count = activeRoute.ids.filter(done).length;
-    $("routeLabel").textContent = `↗ ${activeRoute.title} · ${count}/${activeRoute.ids.length}${activeRoute.ids.includes(index) ? "" : " · Подготовка"}`;
+    $("routeLabel").textContent = `↗ ${activeRoute.title} · ${count}/${activeRoute.ids.length}${activeRoute.ids.includes(index) ? "" : tr(" · Preparation")}`;
   }
   $("world").textContent = world.title;
   $("level").textContent = `${world.ids.indexOf(index)+1} / ${world.ids.length}`;
@@ -183,7 +183,7 @@ function openGame(index) {
   hint.open = hint.hidden = false;
   $("reset").onclick = () => openGame(index);
   go.disabled = false;
-  go.textContent = "▶  Запустить";
+  go.textContent = tr("▶  Run");
   engines[world.engine](game);
   startLog(game);
 }

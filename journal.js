@@ -13,23 +13,23 @@ function checkPacket(data,type) {
   if (!isRecord(data) || data.version!==1 || data.type!==type || typeof data.pilot!=="string" || !uuidPattern.test(data.pilot) ||
       !validTime(data.updated) || !isRecord(data.entries) ||
       (type==="report" && (!validText(data.name,40) ||
-        (data.github!==undefined && !validText(data.github,39))))) throw new Error("Неизвестный формат или версия файла.");
+        (data.github!==undefined && !validText(data.github,39))))) throw new Error(tr("Unknown file format or version."));
   if (type==="reply" && data.order!==undefined && (!Array.isArray(data.order) ||
     data.order.length>lessons.length || data.order.some(id=>!byId.has(id)) ||
-    new Set(data.order).size!==data.order.length)) throw new Error("Некорректный порядок экспедиции.");
+    new Set(data.order).size!==data.order.length)) throw new Error(tr("Incorrect order of the expedition."));
   for (const [id,item] of Object.entries(data.entries)) {
-    if (!byId.has(id) || !isRecord(item)) throw new Error("Неизвестная миссия в файле.");
+    if (!byId.has(id) || !isRecord(item)) throw new Error(tr("Unknown mission in file."));
     const ok = type==="report"
       ? validCount(item.runs) && validCount(item.hints) && validTime(item.last) && validTime(item.passed) &&
         typeof item.sos==="boolean" && validText(item.note,1200) &&
         (item.code===undefined || validText(item.code,20000))
       : typeof item.assigned==="boolean" && validText(item.comment,1200) &&
         ["pending","understood","approved"].includes(item.status);
-    if (!ok) throw new Error(`Некорректная запись: ${id}`);
+    if (!ok) throw new Error(`${tr("Incorrect recording")}: ${id}`);
     if (type==="report" && item.passed) {
       const world = worldAt(id);
       const required = [...(world.requires ?? []),...world.ids.slice(0,world.ids.indexOf(id))];
-      if (required.some(dep=>!data.entries[dep]?.passed)) throw new Error("В отчёте пропущены обязательные миссии.");
+      if (required.some(dep=>!data.entries[dep]?.passed)) throw new Error(tr("Required missions are missing from the report."));
     }
   }
   return data;
@@ -53,7 +53,7 @@ function reportFor(log,includeCode) {
 }
 
 function requireNewer(packet,previous) {
-  if (previous && packet.updated<previous.updated) throw new Error("Уже есть более свежая версия. Данные не изменены.");
+  if (previous && packet.updated<previous.updated) throw new Error(tr("There is already a more recent version. Data unchanged."));
 }
 
 function readPacket(key,type) {
@@ -73,10 +73,10 @@ function loadJournal() {
   reply = readPacket(replyKey,"reply");
   if (reply && reply.pilot!==journal.pilot) reply = null;
   const saved = JSON.parse(localStorage.getItem(crewKey) ?? "{}");
-  if (!isRecord(saved)) throw new Error("Не удалось прочитать список экипажа.");
+  if (!isRecord(saved)) throw new Error(tr("I couldn't read the crew list."));
   for (const [id,member] of Object.entries(saved)) {
     if (checkPacket(member.report,"report").pilot!==id || checkPacket(member.reply,"reply").pilot!==id)
-      throw new Error("Неверный идентификатор участника.");
+      throw new Error(tr("Incorrect participant ID."));
   }
   crew = saved;
 }
@@ -85,7 +85,8 @@ function saveJournal() {
   journal.updated = Math.max(Date.now(),journal.updated+1);
   scheduleUpload();
   try { localStorage.setItem(journalKey,JSON.stringify(journal)); }
-  catch (error) { storageError(error); $("notice").textContent = error.message; }
+  catch (error) { storageError(error); $("notice").textContent = error.message; return false; }
+  return true;
 }
 
 function recordActivity(edit) {
@@ -93,7 +94,7 @@ function recordActivity(edit) {
   const entry = journal.entries[current] ??= newEntry();
   entry.last = Date.now();
   edit(entry);
-  saveJournal();
+  return saveJournal();
 }
 
 function recordWin() {
@@ -104,21 +105,67 @@ function recordWin() {
     if (code!==undefined) {
       delete entry.code;
       if (code.length<=20000) entry.code = code;
-      else $("storage").textContent = "Решение длиннее 20 000 символов не включено в отчёт.";
+      else $("storage").textContent = tr("The solution is longer 20 000 symbols not included in the report.");
     }
   });
 }
 
+function renderSOS(error="") {
+  if (!journal || $("play").hidden) return;
+  const active = !!journal.entries[current]?.sos;
+  const ask = $("askCaptain");
+  ask.classList.toggle("active",active);
+  ask.textContent = active ? tr("SOS · Request active") : tr("SOS · Ask for help");
+  let link;
+  try { link = subscription(); }
+  catch (e) { error = e.message; }
+  $("sos").textContent = active ? tr("Close SOS") : link ? tr("Send SOS") : tr("Add SOS to report");
+  $("sosHelp").textContent = link
+    ? tr("Describe the problem above. Autosave shares your notes and SOS with the captain without your code.")
+    : tr("Describe the problem above. Autosave is off. Add SOS, then share the report from your flight log.");
+  $("shareSOS").hidden = !!link && !error;
+  $("sosStatus").textContent = error || (!active ? "" : !link ? tr("SOS is in your local report. Share it with the captain.")
+    : link.sent>=journal.updated ? tr("SOS sent to the captain’s dashboard.") : tr("SOS pending. Waiting for cloud confirmation."));
+}
+
 function startLog(game) {
   wonThisVisit = false;
+  $("askCaptain").hidden = !journal;
   $("logNote").hidden = !journal;
   if (!journal) return;
   const entry = journal.entries[game.id];
   $("logNote").open = false;
-  $("sos").checked = entry?.sos ?? false;
   $("reflection").value = entry?.note ?? "";
-  $("sos").onchange = () => recordActivity(item=>item.sos=$("sos").checked);
-  $("reflection").oninput = () => recordActivity(item=>item.note=$("reflection").value);
+  const log = $("logNote");
+  $("askCaptain").onclick = () => {
+    log.open = true;
+    $("reflection").focus({preventScroll:true});
+    log.scrollIntoView({block:"center"});
+  };
+  log.ontoggle = () => {
+    $("askCaptain").setAttribute("aria-expanded",log.open);
+    if (log.open) renderSOS();
+  };
+  $("shareSOS").onclick = () => {
+    $("play").hidden = true;
+    cancelRun();
+    openBridge(false);
+    announce(location.protocol==="file:" ? tr("Download the JSON report and send it to your captain.")
+      : tr("Sign in and send the report using your captain’s ID, or download and share the JSON file."));
+  };
+  $("sos").onclick = () => {
+    const saved = recordActivity(item=>item.sos=!item.sos);
+    renderSOS(saved ? "" : $("notice").textContent);
+    if (!journal.entries[current].sos && saved && !$("shareSOS").hidden) {
+      $("sosStatus").textContent = tr("SOS closed locally. Share the updated report to notify your captain.");
+    }
+    uploadProgress();
+  };
+  $("reflection").oninput = () => {
+    const saved = recordActivity(item=>item.note=$("reflection").value);
+    renderSOS(saved ? "" : $("notice").textContent);
+  };
+  renderSOS();
   if (game.commands) controls.querySelector(".cli").addEventListener("click",event=>{
     if (event.target.closest("button") && !wonThisVisit) recordActivity(item=>item.runs++);
   },true);
