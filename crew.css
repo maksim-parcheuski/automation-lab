@@ -1,6 +1,14 @@
 .crewLinks{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px}
 .crewLinks button{font-size:14px;padding:8px 12px}
 #orders,#notice,#reviewMessage{color:var(--gold)}
+#cloud,#syncState{overflow-wrap:anywhere}
+#syncState{color:var(--mint)}
+.crewAvatar{width:38px;height:38px;border-radius:50%;margin-right:12px;vertical-align:middle}
+#roster .crewAvatar{float:left;margin-top:4px}
+#crewNews{padding:10px 16px;border:1px solid #957949;border-radius:14px;background:#302738;max-height:190px;overflow:auto}
+#bridge #crewNews p{color:var(--gold);margin:5px 0}
+#bridge #cloud input{width:100%}
+#invitePrompt{color:var(--gold)}
 #bridge{max-width:900px;margin:auto}
 #bridgeTitle:focus{outline:none}
 #bridge .console,#roster,#bridge details{display:grid;gap:12px;min-width:0}

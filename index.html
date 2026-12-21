@@ -50,6 +50,7 @@
         <button id="journalLink">Бортовой журнал</button>
         <button id="captainLink">Кабинет капитана</button>
         <span id="orders"></span>
+        <button id="invitePrompt" hidden>✦ Принять приглашение</button>
       </div>
       <div class="mapActions">
         <button id="resume" hidden></button>
@@ -85,6 +86,7 @@
       <button id="switchRole"></button>
       <h1 id="bridgeTitle" tabindex="-1"></h1>
       <div id="cloud"></div>
+      <div id="crewNews" hidden role="status"></div>
       <p id="notice" role="status"></p>
       <div id="pilot">
         <div class="console">
@@ -166,12 +168,12 @@
           <summary>Запись в журнал · SOS</summary>
           <label><input id="sos" type="checkbox"> Хочу разобрать с капитаном</label>
           <textarea id="reflection" maxlength="1200" placeholder="Как работает решение или где возник вопрос?" aria-label="Объяснение или вопрос"></textarea>
-          <small>Сохраняется здесь. Передай новый отчёт через бортовой журнал.</small>
+          <small>При включённом автосохранении заметка и SOS отправятся капитану. Иначе передай отчёт через журнал.</small>
         </details>
       </div>
     </section>
     </div>
-    <footer>Игровая лаборатория <span id="storage">Прогресс сохраняется в этом браузере</span></footer>
+    <footer>Игровая лаборатория <span id="syncState" role="status"></span><span id="storage">Прогресс сохраняется в этом браузере</span></footer>
   </main>
 </body>
 </html>

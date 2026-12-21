@@ -12,7 +12,8 @@ const isRecord = value => !!value && typeof value==="object" && !Array.isArray(v
 function checkPacket(data,type) {
   if (!isRecord(data) || data.version!==1 || data.type!==type || typeof data.pilot!=="string" || !uuidPattern.test(data.pilot) ||
       !validTime(data.updated) || !isRecord(data.entries) ||
-      (type==="report" && !validText(data.name,40))) throw new Error("Неизвестный формат или версия файла.");
+      (type==="report" && (!validText(data.name,40) ||
+        (data.github!==undefined && !validText(data.github,39))))) throw new Error("Неизвестный формат или версия файла.");
   for (const [id,item] of Object.entries(data.entries)) {
     if (!byId.has(id) || !isRecord(item)) throw new Error("Неизвестная миссия в файле.");
     const ok = type==="report"
@@ -78,7 +79,8 @@ function loadJournal() {
 }
 
 function saveJournal() {
-  journal.updated = Date.now();
+  journal.updated = Math.max(Date.now(),journal.updated+1);
+  scheduleUpload();
   try { localStorage.setItem(journalKey,JSON.stringify(journal)); }
   catch (error) { storageError(error); $("notice").textContent = error.message; }
 }

@@ -1,6 +1,6 @@
 "use strict";
 
-let reviewing, captainMode;
+let reviewing, captainMode, reviewDirty = false;
 const verdicts = {pending:"На разбор",understood:"Понято",approved:"Подтверждено"};
 const when = time => time>1 ? new Date(time).toLocaleString("ru-RU") : "Нет даты";
 const lessonName = id => `${worldAt(id).title} · ${byId.get(id).title}`;
@@ -94,6 +94,7 @@ function showInbox() {
   }
 }
 function showRoster(lesson) {
+  reviewDirty = false;
   const roster = $("roster");
   roster.replaceChildren();
   $("review").replaceChildren();
@@ -113,11 +114,13 @@ function showRoster(lesson) {
     }
   }
   for (const {report,reply:plan} of visible) {
-    const button = action(`${report.name || "Космонавт"} · ${report.pilot.slice(0,6)}\n${reportSummary(report)}`,()=>{
+    const button = action(`${report.name || report.github || "Космонавт"} · ${report.pilot.slice(0,6)}\n${reportSummary(report)}`,()=>{
       showReview(report.pilot);
       $("review").scrollIntoView({block:"start"});
     });
     button.dataset.pilot = report.pilot;
+    const avatar = githubAvatar(report.github);
+      if (avatar) button.prepend(avatar);
     const bar = node("span");
     bar.className = "fleetLine";
     for (const w of worlds) {
@@ -138,6 +141,7 @@ function showRoster(lesson) {
     visible.length ? "Выбери участника. Полоски — миры, фиолетовый — пройдено, мятный — подтверждено." : "Нет открытых SOS."));
 }
 function showReview(pilot,lesson) {
+  reviewDirty = false;
   reviewing = pilot;
   const {report,reply:plan} = crew[pilot];
   const panel = $("review");
@@ -158,6 +162,7 @@ function showReview(pilot,lesson) {
   select.value = lesson ?? ids.find(id=>report.entries[id].sos) ?? ids[0] ?? lessons[0].id;
   const editor = node("div");
   editor.className = "console";
+  editor.oninput = event => { if (event.target!==select) reviewDirty = true; };
   const notes = node("div");
   const assigned = node("input");
   assigned.type = "checkbox";
@@ -215,7 +220,7 @@ function showReview(pilot,lesson) {
     action("Скачать сохранённый ответ",()=>downloadPacket(plan)));
   const details = node("div");
   stats(details,report);
-  panel.replaceChildren(node("h2",report.name || "Космонавт"),editor,details,
+  panel.replaceChildren(node("h2",report.name || report.github || "Космонавт"),editor,details,
     action("Удалить локальную копию",()=>{
       if (!confirm("Удалить этот отчёт и сохранённый разбор из браузера?")) return;
       const next = {...crew};
@@ -232,7 +237,7 @@ function persistCrew(value) {
   localStorage.setItem(crewKey,JSON.stringify(value));
   crew = value;
 }
-function addReports(packets,plans=new Map()) {
+function addReports(packets,plans=new Map(),automatic=false) {
   const next = {...crew};
   for (const report of packets) {
     checkPacket(report,"report");
@@ -243,9 +248,11 @@ function addReports(packets,plans=new Map()) {
     next[report.pilot] = {report,reply:remote && remote.updated>plan.updated ? remote : plan};
   }
   persistCrew(next);
-  $("onlySOS").checked = false;
-  reviewing = packets[0]?.pilot;
-  showRoster();
+  if (!automatic) {
+    $("onlySOS").checked = false;
+    reviewing = packets[0]?.pilot;
+  }
+  showRoster(automatic ? $("review").querySelector("select")?.value : undefined);
 }
 function acceptReply(packet) {
   checkPacket(packet,"reply");
@@ -254,6 +261,8 @@ function acceptReply(packet) {
   localStorage.setItem(replyKey,JSON.stringify(packet));
   reply = packet;
   showInbox();
+  updateOrders();
+  if (!captainMode) stats($("myStats"),journal);
 }
 function restoreReport(packet) {
   checkPacket(packet,"report");
@@ -343,8 +352,6 @@ function initCrew() {
     if ($("lessonHint").open && !$("play").hidden) recordActivity(item=>item.hints++);
   });
   if (location.protocol!=="file:" && supabaseUrl && publishableKey) {
-    connectCloud().then(()=>{
-      if (cloudUser && !$("bridge").hidden) renderCloud();
-    }).catch(error=>storageError(error));
+    initSync();
   }
 }

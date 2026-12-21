@@ -20,7 +20,40 @@ for (const file of scripts) {
 }
 const course = vm.runInContext(`({lessons,worlds,topics,skills,badges,byId,prerequisite,complete,
   cleared,done,resumeLesson,lastKey,legacyProgress,matchesExpected,runChecks,gitState,gitStep,
-  availableSignals,reachableMission,checkPacket,newPacket,newEntry,reportFor,requireNewer})`,context);
+  availableSignals,reachableMission,checkPacket,newPacket,newEntry,reportFor,requireNewer,
+  reportChanges,githubName})`,context);
+
+test("crew notifications announce new SOS and wins only once, not historical wins",()=>{
+  const first = {name:"Луна",entries:{step:{passed:1}}};
+  const next = {name:"Луна",entries:{step:{passed:1,sos:true},route:{passed:10}}};
+  assert.equal(course.reportChanges(null,first).length,1);
+  const news = course.reportChanges(first,next);
+  assert.equal(news.length,2);
+  assert.match(news[0],/SOS/);
+  assert.match(news[1],/Пройдено/);
+  assert.equal(course.reportChanges(next,next).length,0);
+});
+
+test("auto-save updates only the existing consented report and never includes solutions",async()=>{
+  const calls = [];
+  const request = {
+    update(body){ calls.push(body); return this; },
+    eq(field,value){ calls.push([field,value]); return this; },
+    select(){return this;},
+    maybeSingle(){return {data:null};}
+  };
+  const send = vm.runInContext(`async client=>{
+    cloudUser={id:"owner",user_metadata:{user_name:"qa-pilot"}};
+    cloudClient=client;
+    journal={pilot:"pilot",updated:10,entries:{step:{...newEntry(),code:"private"}}};
+    try { await sendProgress("mentor",false,true); }
+    finally { cloudUser=cloudClient=journal=undefined; }
+  }`,context);
+  await assert.rejects(send({from:()=>request}),/Доступ отозван/);
+  assert.equal(calls[0].packet.github,"qa-pilot");
+  assert.equal(calls[0].packet.entries.step.code,undefined);
+  assert.deepEqual(calls.slice(1),[["owner","owner"],["pilot","pilot"],["captain","mentor"]]);
+});
 
 test("reports leave successful code private unless explicitly included",()=>{
   const log = course.newPacket("report","00000000-0000-4000-a000-000000000001");
