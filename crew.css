@@ -8,6 +8,11 @@
 #logSections{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0}
 #logSections button{flex:1 1 auto;padding:11px 14px;background:transparent;border-color:var(--edge);color:var(--soft)}
 #logSections button[aria-pressed=true]{background:#263943;color:var(--mint);border-color:var(--mint)}
+#logCrew .crewGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:16px 0}
+.crewGrid article{display:flex;align-items:center;gap:16px;border:1px solid var(--edge);border-radius:16px;padding:16px;background:#191c33;overflow-wrap:anywhere}
+.crewGrid article div{min-width:0;display:grid;gap:5px}
+.crewGrid .online{color:var(--mint)}
+#removePilot{border-color:#ff9189;color:#ffb6b0}
 #logOverview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 #logOverview section{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0;padding:22px;background:#191c33;border:1px solid var(--edge);border-radius:18px;overflow-wrap:anywhere}
 #logOverview .logNext{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;background:radial-gradient(circle at 88% 120%,#30525b,transparent 50%),linear-gradient(125deg,#292650,#151e36);border-color:#4e5279}
@@ -27,7 +32,6 @@
 @media(max-width:660px){
   #logSections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   #logSections button{font-size:14px;padding:10px 6px}
-  #logSections button:first-child{grid-column:1/-1}
   #logOverview{grid-template-columns:minmax(0,1fr);gap:10px}
   #logOverview section{padding:16px}
   #logOverview .logNext{display:flex;align-items:stretch}

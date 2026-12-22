@@ -84,7 +84,13 @@ async function sendProgress(captain,manualPacket) {
   if (!manualPacket) {
     const row = await checked(reports.update({packet}).eq("owner",owner).eq("pilot",packet.pilot)
       .eq("captain",captain).select("pilot").maybeSingle());
-    if (!row) throw new Error(tr("Access withdrawn. Check the log connection."));
+    if (!row) {
+      if (cloudUser?.id===owner && subscription()?.captain===captain) {
+        localStorage.removeItem(syncKey());
+        if (!$("bridge").hidden && !captainMode) renderCloud();
+      }
+      throw new Error(tr("Access withdrawn. Check the log connection."));
+    }
   } else await checked(reports.upsert({pilot:packet.pilot,owner,captain,packet}));
   return packet.updated;
 }
@@ -211,8 +217,21 @@ async function refreshCrew() {
   } finally { refreshing = false; }
 }
 
+let crewCardVisible;
+async function updateCrewPresence() {
+  if (crewCardVisible===undefined) {
+    const shared = await checked(cloudClient.rpc("qa_crew_card",{cmd:"status",card:{pilot:journal.pilot}}));
+    crewCardVisible ??= shared;
+  }
+  if (crewCardVisible && cloudUser) {
+    const active = await checked(cloudClient.rpc("qa_crew_card",{cmd:"ping",card:crewCardData()}));
+    if (!active) crewCardVisible = false;
+  }
+}
+
 function pollCrew() {
   if (document.hidden || !navigator.onLine || !cloudUser) return;
+  updateCrewPresence().catch(error=>syncStatus(`${tr("Crew")}: ${error.message}`));
   queueTeamProgress(true);
   if (captainMode && !$("bridge").hidden) {
     refreshCrew().catch(error=>announce(`${tr("Update error")}: ${error.message}`));

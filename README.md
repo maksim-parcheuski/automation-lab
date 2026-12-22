@@ -74,7 +74,7 @@ The features documented under the captain, fleet, wallet and orbit sections belo
 
 ## Local verification
 
-For the optional database integration tests, install PGlite and an IndexedDB test implementation outside the repository. These tests run all six migrations in memory without contacting Supabase or using account credentials:
+For the optional database integration tests, install PGlite and an IndexedDB test implementation outside the repository. These tests run all migrations in memory without contacting Supabase or using account credentials:
 
 ```sh
 db_tools=$(mktemp -d)
@@ -148,6 +148,12 @@ Client-generated statistics cannot prove that learners solved tasks independentl
 
 ## Fleet and project teams
 
+**Flight log → Crew** groups pilots who share reports with the same personal captain, including one-time reports. Cards are private by default. **Share my card** shows your call sign, ship, rank, course stage, achievement count and online status to this group. **Hide my card** removes it. Visible tabs send presence every 30 seconds; after one minute without an update a card appears offline. Refresh the crew list to see changes.
+
+In the captain dashboard, select a pilot and choose **Hide call sign from crew**. The personal crew directory returns no name for that pilot and displays **Pilot** after refresh. The captain still sees the report name. The setting survives renaming and rejoining until the captain selects **Show call sign to crew**. It does not affect separate project teams or their orbits.
+
+Choose **Remove from crew** to delete the shared report, reply, crew card and this browser’s copy. This does not delete private progress, revoke a project membership or prevent a pilot from sharing again. **Delete the local copy** alone does not disconnect a pilot.
+
 Personal mentoring and project teams are separate. A learner can belong to multiple teams, each with its own captain. Search by project name and open a team to load its roster and project messages. Captains can filter a roster by call sign or account ID. Expand a pilot to review progress or assign a contract.
 
 1. Only the commander (the GitHub owner configured in [russian-access.sql](./russian-access.sql)) can create projects and change captains. Open **Captain’s dashboard → Fleet → Create team**. Use the captain's account ID from **Account and ID**, not the pilot ID. A new captain inherits the project's history.
@@ -196,6 +202,7 @@ For a new project, run the following scripts **once, in order** in the Supabase 
 4. [economy.sql](./economy.sql) — wallet, equipment, mission awards and station energy.
 5. [operations.sql](./operations.sql) — team presence, events, contracts, expeditions and raids. PostgreSQL computes completed routes when progress changes. Keep the route catalog in `qa_completed_routes` aligned with the client. If a later migration changes the function, recompute the stored column for existing members as part of that migration.
 6. [profiles.sql](./profiles.sql) — owner-only private saves and revision history. The write RPC checks the authenticated account and expected revision. Apply before deploying this client.
+7. [crew.sql](./crew.sql) — opt-in personal crew cards and captain removal. Apply before deploying this client.
 
 Configure the [GitHub provider](https://supabase.com/docs/guides/auth/social-login/auth-github). Use the callback URL supplied by Supabase (`https://<project-ref>.supabase.co/auth/v1/callback`) in the GitHub OAuth app. Store the client ID and client secret in Supabase, **not in the repository**.
 

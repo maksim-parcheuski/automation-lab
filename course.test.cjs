@@ -249,7 +249,7 @@ async function installTestSchema(exec) {
     create table auth.identities(user_id uuid,provider text,provider_id text);
     create function auth.uid() returns uuid language sql as $$select current_setting('app.uid')::uuid$$;
   `);
-  for (const name of ["supabase","russian-access","fleet","economy","operations","profiles"]) {
+  for (const name of ["supabase","russian-access","fleet","economy","operations","profiles","crew"]) {
     await exec(read(`${name}.sql`));
   }
 }
@@ -509,6 +509,45 @@ if (process.env.QA_DB_TESTS==="1") {
         return (await db.query(sql,params)).rows;
       } finally { await db.exec("reset role"); }
     }
+    await t.test("crew cards require consent and captain removal revokes access without deleting project membership",async()=>{
+      const peer = course.newPacket("report",crypto.randomUUID());
+      await db.query("insert into qa_reports(pilot,owner,captain,packet) values ($1,$2,$3,$4)",
+        [peer.pilot,two,captain,JSON.stringify(peer)]);
+      await db.query("insert into qa_replies(pilot,captain,packet) values ($1,$2,$3)",
+        [peer.pilot,captain,JSON.stringify(course.newPacket("reply",peer.pilot))]);
+      const directory = async user=>(await asUser(user,"select qa_crew_directory() as data"))[0].data;
+      const card = {pilot:peer.pilot,name:"Nova",stage:1,achievements:4,paint:2,hull:"rocket",note:"private"};
+      const change = async cmd=>(await asUser(two,"select qa_crew_card($1,$2) as active",[cmd,JSON.stringify(card)]))[0].active;
+      assert.equal(await directory(pending),null);
+      assert.equal((await directory(one)).captain,captain.slice(0,8));
+      assert.equal(await change("ping"),false);
+      assert.equal((await directory(one)).private,2);
+      assert.equal(await change("share"),true);
+      assert.deepEqual((await directory(one)).pilots,[{name:"Nova",stage:1,achievements:4,paint:2,hull:"rocket",self:false,online:true,confirmed:0}]);
+      const moderate = async (user,hide=null)=>(await asUser(user,"select qa_moderate_callsign($1,$2) as hidden",[peer.pilot,hide]))[0].hidden;
+      await assert.rejects(moderate(one,true),/Crew captain required/);
+      assert.equal(await moderate(captain,true),true);
+      await assert.rejects(moderate(two,false),/Crew captain required/);
+      card.name = "Renamed";
+      await change("hide");
+      await change("share");
+      assert.equal(await moderate(captain),true);
+      assert.equal((await directory(one)).pilots[0].name,null);
+      assert.equal(await moderate(captain,false),false);
+      assert.equal((await directory(one)).pilots[0].name,"Renamed");
+      await db.exec("update qa_crew_cards set seen=now()-interval '2 minutes'");
+      assert.equal((await directory(one)).pilots[0].online,false);
+      await change("hide");
+      assert.equal(await change("ping"),false);
+      await change("share");
+      const remove = user=>asUser(user,"delete from qa_reports where pilot=$1 returning pilot",[peer.pilot]);
+      assert.deepEqual(await remove(one),[]);
+      assert.equal((await remove(captain)).length,1);
+      assert.equal(await directory(two),null);
+      assert.equal(await change("ping"),false);
+      assert.deepEqual(await asUser(captain,"select pilot from qa_replies where pilot=$1",[peer.pilot]),[]);
+      assert.equal((await asUser(two,"select team from qa_members")).length,1);
+    });
     await t.test("project feedback is private and stale answers cannot overwrite an edited question",async()=>{
       const [note] = await asUser(one,`insert into qa_project_notes(team,learner,mission,note,sos)
         values ($1,$2,'step','First question',true) returning sync_revision`,[team,one]);

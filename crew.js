@@ -234,6 +234,71 @@ function selectLogSection(section) {
   if (section==="logOverview") showLogOverview();
   if (section==="logFeedback") showInbox();
   if (section==="myStats") stats($("myStats"),journal);
+  if (section==="logCrew") showCrewDirectory();
+}
+
+function crewCardData() {
+  const {hull,paint} = $("ship").dataset;
+  const stage = schoolRoutes.findIndex(([, ,ids])=>!ids.every(done));
+  return {pilot:journal.pilot,name:journal.name,hull,paint,
+    stage:stage<0 ? schoolRoutes.length : stage,
+    achievements:badges.filter(([id])=>done(id)).length};
+}
+
+async function showCrewDirectory() {
+  const root = $("logCrew");
+  const account = action(tr("Account"),()=>selectLogSection("logAccount"));
+  if (!cloudUser) {
+    root.replaceChildren(node("p",tr("Join your captain’s crew to see other pilots.")),account);
+    return;
+  }
+  const uid = cloudUser.id;
+  const loading = node("p",tr("Connecting…"));
+  root.replaceChildren(loading);
+  const current = ()=>cloudUser?.id===uid && loading.parentNode===root;
+  try {
+    const data = await checked(cloudClient.rpc("qa_crew_directory"));
+    if (!current()) return;
+    crewCardVisible = !!data?.sharing;
+    if (!data) {
+      root.replaceChildren(node("p",tr("Join your captain’s crew to see other pilots.")),account);
+      return;
+    }
+    const grid = node("div");
+    grid.className = "crewGrid";
+    const tools = node("div");
+    tools.className = "crewLinks";
+    tools.append(cloudAction(data.sharing ? tr("Hide my card") : tr("Share my card"),async()=>{
+      if (!data.sharing && !confirm(tr("Show your call sign, ship, rank, stage, achievement count and online status to everyone sharing reports with this captain?"))) return;
+      crewCardVisible = await checked(cloudClient.rpc("qa_crew_card",{cmd:data.sharing ? "hide" : "share",card:crewCardData()}));
+      if (uid===cloudUser?.id) await showCrewDirectory();
+    }),action(tr("Refresh crew"),showCrewDirectory));
+    const pages = node("div");
+    pages.className = "crewLinks";
+    function page(start) {
+      grid.replaceChildren();
+      for (const pilot of data.pilots.slice(start,start+crewPageSize)) {
+        const card = node("article");
+        const info = node("div");
+        const state = node("small",pilot.online ? `● ${tr("Online")}` : `○ ${tr("Offline")}`);
+        if (pilot.online) state.className = "online";
+        info.append(node("b",`${pilot.name || tr("Pilot")}${pilot.self ? ` · ${tr("You")}` : ""}`),state,
+          node("span",schoolStages[pilot.stage]?.title ?? tr("Course complete")),
+          node("small",`${pilotRank(pilot.confirmed)} · ${tr("Achievements")}: ${pilot.achievements}`));
+        card.append(orbitShip({...pilot,items:[]}),info);
+        grid.append(card);
+      }
+      pages.replaceChildren();
+      if (start) pages.append(action(tr("Previous"),()=>page(start-crewPageSize)));
+      if (start+crewPageSize<data.pilots.length) pages.append(action(tr("Next"),()=>page(start+crewPageSize)));
+    }
+    page(0);
+    root.replaceChildren(node("h2",`${tr("Crew")}: ${data.pilots.length+data.private}`),
+      node("b",`♛ ${tr("Captain")} · ${data.captain}`),
+      node("p",`${tr("Private cards")}: ${data.private} · ${tr("Only pilots who opt in appear by name.")}`),tools,grid,pages);
+  } catch (error) {
+    if (current()) root.replaceChildren(node("p",error.message),action(tr("Retry"),showCrewDirectory));
+  }
 }
 
 function showInbox() {
@@ -476,12 +541,33 @@ function updateSendButton() {
   const send = $("sendReview");
   if (!send) return;
   send.hidden = !cloudUser || !cloudCrew.has(reviewing);
+  $("removePilot").hidden = send.hidden;
+  const moderation = $("moderateCallsign");
+  moderation.hidden = send.hidden;
+  if (!send.hidden && !moderation.dataset.loaded) {
+    moderation.dataset.loaded = "true";
+    updateCallsignControl(moderation,reviewing);
+  }
   const revision = crew[reviewing]?.reply.updated;
   const sent = !reviewDirty && revision && revision===cloudCrew.get(reviewing);
   const sending = sendingReviews.has(reviewing);
   send.disabled = !!(sending || sent || (!reviewDirty && !revision));
   send.textContent = sending ? tr("Sending…") : sent ? `✓ ${tr("Review sent")}` :
     reviewDirty || !revision ? tr("Save and send to learner") : tr("Send saved reply");
+}
+
+async function updateCallsignControl(button,pilot,hide=null) {
+  button.disabled = true;
+  try {
+    const hidden = await checked(cloudClient.rpc("qa_moderate_callsign",{p:pilot,hide}));
+    button.textContent = hidden ? tr("Show call sign to crew") : tr("Hide call sign from crew");
+    button.onclick = ()=>updateCallsignControl(button,pilot,!hidden);
+  } catch (error) {
+    if (!button.isConnected) return;
+    announce(`${tr("Communication error")}: ${error.message}`);
+    button.textContent = tr("Retry");
+    button.onclick = ()=>updateCallsignControl(button,pilot);
+  } finally { button.disabled = false; }
 }
 
 function showReview(pilot,lesson,scroll=true) {
@@ -680,17 +766,36 @@ function showReview(pilot,lesson,scroll=true) {
   editor.append(node("b",tr("Personal expedition")),presets,select,notes,label,checkLabel,status,comment,sendGroup,saved,tools,nextRequest,assignments);
   const details = node("div");
   stats(details,report);
-  panel.replaceChildren(node("h2",report.name || report.github || tr("Astronaut")),editor,details,
+  function forgetPilot() {
+    const next = {...crew};
+    delete next[pilot];
+    persistCrew(next);
+    for (const game of lessons) reviewDrafts.delete(draftId(pilot,game.id));
+    if (reviewing===pilot) reviewing = undefined;
+    showRoster();
+  }
+  const remove = cloudAction(tr("Remove from crew"),async()=>{
+    const captain = cloudUser.id;
+    if (refreshing || sendingReviews.has(pilot)) throw new Error(tr("Wait for the current sharing operation to finish."));
+    if (!confirm(`${report.name || report.github || pilot}\n${tr("Delete the shared report and captain’s reply? Private progress and project teams will stay intact.")}`)) return;
+    refreshing = true;
+    try {
+      await checked(cloudClient.from("qa_reports").delete().eq("captain",captain).eq("pilot",pilot)
+        .eq("sync_revision",crewRevisions.get(pilot).report).select("pilot").single());
+      if (cloudUser?.id!==captain) return;
+      cloudCrew.delete(pilot);
+      crewRevisions.delete(pilot);
+      forgetPilot();
+      return tr("Removed from crew.");
+    } finally { refreshing = false; }
+  });
+  remove.id = "removePilot";
+  const moderation = node("button",tr("Connecting…"));
+  moderation.id = "moderateCallsign";
+  panel.replaceChildren(node("h2",report.name || report.github || tr("Astronaut")),moderation,editor,details,remove,
     action(tr("Delete the local copy"),()=>{
       if (!confirm(tr("Delete this report and saved parsing from the browser?"))) return;
-      const next = {...crew};
-      delete next[pilot];
-      try {
-        persistCrew(next);
-        for (const game of lessons) reviewDrafts.delete(draftId(pilot,game.id));
-        reviewing = undefined;
-        showRoster();
-      }
+      try { forgetPilot(); }
       catch (error) { announce(error.message); }
     }));
   for (const button of $("roster").querySelectorAll("button"))
