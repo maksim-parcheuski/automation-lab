@@ -24,6 +24,10 @@ The goal is to prepare QA engineers to reason about JavaScript before automating
 
 #### 1. JS Foundations · 38 missions
 
+**Current rollout:** only the first four planets (16 missions) are playable. Other missions, including standalone tracks, are marked **Coming soon**. Existing stars, reports and drafts stay in the catalog. Repair the hull on Ember, rescue a miner on Prism, build an engine on Forge and break the blockade around Haven. **Scan terrain** reveals a clue about the next destination. Normal experiments do not deduct stars. **Execute line** runs a prefix of the current assignment lines in the sandbox on the selected example; **Run** checks all examples.
+
+**Test flight** runs just the selected example without grading. **Run tests** checks the whole mission. Pilots with a previously earned planet star can replay its boss after solving the last repair, without changing assessment scores.
+
 1. **Memory → Value types:** trace assignments, swap parcel IDs and convert form fields to numbers.
 2. **Arithmetic → Comparisons → Boolean logic:** calculate discounts, probe boundaries, test flag combinations and distinguish a missing price from zero.
 3. **Decisions → Loops → Functions:** prioritize overlapping refund rules, count retries, skip quarantined parcels and write reusable helpers with local state.
@@ -124,7 +128,7 @@ This controls the interface, not the confidentiality of the content. The source 
 
 Learners must score **3/3** to earn a star in **Loop**, at the end of **First flight** and at the end of each world. In an ordinary mission, a wrong choice shows a hint about that mission and lets the learner retry without an extra exam. Resetting or reloading does not erase mistakes. Experimenting with code and debugging do not count as guessing.
 
-Each check contains three short problems about the world, without multiple-choice answers. Submit all three numbers together. After a mistake, review the result and retry with new data. The flight log and shared report retain the first and latest scores, attempt count and number of incorrect choices.
+On the four live planets, each boss has three shields. Repair JavaScript to break them in sequence. A failed trial ends that attempt; retry with new data and a different map. The same battles replace numeric quizzes for spaced reviews and captain requests on these planets. The flight log and shared report retain the first and latest assessment scores, attempt count and number of incorrect choices.
 
 First flight checks explain incorrect answers using the same robot movements, doubling machine and shield threshold as the lessons. The doubling machine accepts negative answers: include the minus sign.
 

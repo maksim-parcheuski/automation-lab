@@ -133,9 +133,10 @@ const topics = curriculum.flatMap(([section,items]) => items.map(([slug,title,de
 function lessonLink(id) {
   const link = document.createElement("button");
   const required = prerequisite(id);
-  link.disabled = !!required;
+  link.disabled = !released(id) || !!required;
   link.textContent = `${done(id) ? "✓" : required ? tr("Locked ·") : "→"} ${byId.get(id).title}`;
   if (required) link.title = `${tr("First")}: ${byId.get(required).title}`;
+  if (!released(id)) link.textContent = `${comingSoon} · ${byId.get(id).title}`;
   link.onclick = () => openGame(id);
   return link;
 }
@@ -187,7 +188,7 @@ function renderResources(id) {
 function renderCorePlan() {
   const panel = $("corePlan");
   const expanded = new Set([...panel.querySelectorAll(":scope > details[open]")].map(el=>el.dataset.stage));
-  const next = schoolPlanets.find(planet=>!planet.ids.every(done));
+  const next = schoolPlanets.find(planet=>released(planet.ids[0]) && !planet.ids.every(done));
   panel.replaceChildren();
   for (const [stageIndex,{planets}] of schoolStages.entries()) {
     const [title,,ids] = schoolRoutes[stageIndex];
@@ -195,7 +196,7 @@ function renderCorePlan() {
     overview.dataset.stage = ids[0];
     overview.open = expanded.has(ids[0]);
     const grid = node("div");
-    overview.append(node("summary",`${stageIndex+1}. ${title} · ${ids.filter(done).length}/${ids.length}`),grid);
+    overview.append(node("summary",`${stageIndex+1}. ${title} · ${ids.some(released) ? `${ids.filter(done).length}/${ids.length}` : comingSoon}`),grid);
     for (const [index,planet] of planets.entries()) {
       const card = stageCard(planet,index,title,ids);
       if (planet===next) panel.prepend(card);
@@ -221,11 +222,13 @@ function stageCard(planet,index,title,ids) {
   const count = planet.ids.filter(done).length;
   const first = planet.ids.find(id=>!done(id)) ?? planet.ids[0];
   const start = link(first);
-  start.textContent = start.disabled ? `${tr("First")}: ${worldAt(preparation || prerequisite(first)).title}` :
+  start.textContent = !released(first) ? comingSoon : start.disabled ? `${tr("First")}: ${worldAt(preparation || prerequisite(first)).title}` :
     `${count===planet.ids.length ? tr("✓ Replay") : count ? tr("Continue") : tr("Start")} →`;
   const steps = node("details");
   steps.append(node("summary",`${tr("Practice")} · ${count}/${planet.ids.length}`));
   for (const id of planet.ids) steps.append(link(id));
+  const story = robotStories[planet.robotZone];
+  if (story) card.append(node("small",`${story.relic} ${story.name}`),node("p",story.story));
   card.append(node("small",`${title} / ${String(index+1).padStart(2,"0")}`),node("h2",planet.title),
     node("p",planet.description),start,steps);
   return card;
@@ -246,7 +249,7 @@ function showCourse(track = "js") {
     return;
   }
   const world = worlds.find(w=>w.track===track);
-  $("coverage").textContent = `${world.description} · ${world.ids.filter(done).length}/${world.ids.length}`;
+  $("coverage").textContent = `${world.description} · ${released(world.ids[0]) ? `${world.ids.filter(done).length}/${world.ids.length}` : comingSoon}`;
   for (const id of world.ids) {
     const game = byId.get(id);
     const row = document.createElement("div");

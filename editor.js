@@ -105,11 +105,11 @@ function highlight(source,preview) {
   preview.replaceChildren(fragment);
 }
 
-function codeEditor(initial) {
+function codeEditor(initial,host=controls) {
   const wrapper = document.createElement("div");
   wrapper.className = "js-editor";
   wrapper.innerHTML = `<pre aria-hidden="true"></pre><textarea aria-label="${tr("Code")} JavaScript" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>`;
-  controls.append(wrapper);
+  host.append(wrapper);
   const input = wrapper.querySelector("textarea");
   const preview = wrapper.querySelector("pre");
   input.value = initial;
@@ -210,14 +210,15 @@ function studio(game) {
   const resultLabel = game.resultLabel ?? describeValue;
   const rows = game.tests.map(([arg,expected])=>node("div",caseLabel(arg,expected)));
   if (game.extraCase) rows.push(node("div"));
+  const field = worldAt(game.id)?.robotZone!==undefined ? trainingField(game,input) : null;
   for (const row of rows) {
     row.className = "case";
-    scene.append(row);
+    (field?.cases ?? scene).append(row);
   }
   function clearResults() {
     for (const row of rows) row.querySelector("span")?.remove();
     if (game.extraCase) rows.at(-1).textContent = tr("One new input on every run");
-    $("trace").textContent = tr("A challenge → expectation");
+    $("trace").textContent = field ? "" : tr("A challenge → expectation");
     $("feedback").textContent = "";
   }
   clearResults();
@@ -229,6 +230,7 @@ function studio(game) {
     activeRun = run;
     go.disabled = true;
     input.readOnly = true;
+    field?.busy(true);
     if (restore) restore.disabled = true;
     $("trace").textContent = tr("Checking…");
     try {
@@ -247,10 +249,14 @@ function studio(game) {
         return ok;
       });
       $("trace").textContent = `${tr("Completed")} ${checks.filter(Boolean).length} ${tr("of")} ${checks.length}`;
+      if (field) {
+        await field.play(tests,results,checks,run.signal);
+        if (run.signal.aborted) return;
+      }
       if (checks.every(Boolean)) win();
       else {
         const failed = results.findIndex(result => Object.hasOwn(result,"error"));
-        $("feedback").textContent = failed < 0 ? tr("Compare the function response with the expected result in the marked lines.") :
+        $("feedback").textContent = failed < 0 ? field ? field.message() : tr("Compare the function response with the expected result in the marked lines.") :
           `${tr("A challenge")} №${failed+1} ${tr("ended in error")}. ${results[failed].error.slice(0,160)}`;
       }
     } catch (error) {
@@ -263,6 +269,7 @@ function studio(game) {
         activeRun = undefined;
         go.disabled = false;
         input.readOnly = false;
+        field?.busy(false);
         if (restore) restore.disabled = input.disabled;
       }
     }

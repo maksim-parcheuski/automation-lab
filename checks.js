@@ -44,7 +44,8 @@ function showCheckNotice() {
   const c = journal?.entries[current]?.check;
   el.hidden = !needsCheck(current) && !c;
   el.replaceChildren();
-  if (needsCheck(current)) el.append(node("b",tr("Knowledge check required · 3/3 before completion")));
+  if (needsCheck(current)) el.append(node("b",worldAt(current).robotZone!==undefined ?
+    tr("Boss · Three trials after this repair") : tr("Knowledge check required · 3/3 before completion")));
   else if (c?.mistakes && !done(current)) el.append(node("b",tr("Try again here. No extra quiz.")),node("div",byId.get(current).hint));
   if (c) el.append(node("div",checkSummary(c)));
 }
@@ -208,8 +209,50 @@ function gradeCheck(previous,request,score) {
 }
 
 function openCheck(id,onPass,revision=false) {
+  if (!released(id)) return announce(comingSoon);
   const dialog = $("checkpoint");
   const request = reply?.entries[id]?.request ?? 0;
+  function submitScore(score,form,submit,close) {
+    if (!revision && (reply?.entries[id]?.request ?? 0)!==request) {
+      form.replaceChildren(node("p",tr("The captain changed this check. Close it and reopen the mission.")));
+      close.focus();
+      return false;
+    }
+    const item = journal.entries[id] ??= newEntry();
+    const previous = {...item};
+    if (revision) {
+      const grade = gradeRevision(item,score,Date.now());
+      if (!grade) {
+        form.replaceChildren(node("p",tr("This review is not due.")));
+        close.focus();
+        return false;
+      }
+      item.revision = grade;
+    } else {
+      item.check = gradeCheck(item.check,request,score);
+      item.last = Date.now();
+    }
+    if (!saveJournal()) {
+      journal.entries[id] = previous;
+      submit.disabled = false;
+      form.append(node("p",$("notice").textContent));
+      return false;
+    }
+    if (revision) onPass();
+    else if (!$("play").hidden) showCheckNotice();
+    else {
+      showInbox();
+      stats($("myStats"),journal);
+    }
+    if (!revision && score===3) {
+      dialog.close();
+      onPass();
+      return false;
+    }
+    return true;
+  }
+  const zone = worldAt(id).robotZone;
+  if (zone!==undefined) return robotBoss(dialog,zone,revision,submitScore);
   let a = 10+Math.floor(Math.random()*40);
   let b = 2+Math.floor(Math.random()*8);
   function draw() {
@@ -241,42 +284,7 @@ function openCheck(id,onPass,revision=false) {
       if (submit.disabled) return;
       submit.disabled = true;
       const score = questions.filter((q,i)=>Number(inputs[i].value)===q[2]).length;
-      if (!revision && (reply?.entries[id]?.request ?? 0)!==request) {
-        form.replaceChildren(node("p",tr("The captain changed this check. Close it and reopen the mission.")));
-        close.focus();
-        return;
-      }
-      const item = journal.entries[id] ??= newEntry();
-      const previous = {...item};
-      if (revision) {
-        const grade = gradeRevision(item,score,Date.now());
-        if (!grade) {
-          form.replaceChildren(node("p",tr("This review is not due.")));
-          close.focus();
-          return;
-        }
-        item.revision = grade;
-      } else {
-        item.check = gradeCheck(item.check,request,score);
-        item.last = Date.now();
-      }
-      if (!saveJournal()) {
-        journal.entries[id] = previous;
-        submit.disabled = false;
-        form.append(node("p",$("notice").textContent));
-        return;
-      }
-      if (revision) onPass();
-      else if (!$("play").hidden) showCheckNotice();
-      else {
-        showInbox();
-        stats($("myStats"),journal);
-      }
-      if (!revision && score===3) {
-        dialog.close();
-        onPass();
-        return;
-      }
+      if (!submitScore(score,form,submit,close)) return;
       for (const [i,input] of inputs.entries()) {
         input.disabled = true;
         const [,,expected,explanation] = questions[i];
@@ -285,7 +293,7 @@ function openCheck(id,onPass,revision=false) {
         if (!correct && explanation) input.parentElement.append(node("small",explanation));
       }
       if (revision) {
-        const due = reviewDate(item);
+        const due = reviewDate(journal.entries[id]);
         submit.replaceWith(node("p",`${score}/3 · ${due===null ? tr("Review cycle complete") : `${tr("Next review")}: ${reviewTime(due)}`}`));
         close.focus();
         return;

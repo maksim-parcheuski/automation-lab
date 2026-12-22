@@ -3,6 +3,14 @@
 const key = profileKey("qa-evolution:lab:v4");
 const byId = new Map(lessons.map(game => [game.id,game]));
 const worldAt = id => worlds.find(world => world.ids.includes(id));
+// Gate launches, not the catalog: old saves and captain reports still reference all worlds.
+const released = id => worldAt(id)?.robotZone!==undefined;
+const comingSoon = "Coming soon";
+function missionAction(id,label,handler) {
+  const button = action(released(id) ? label : `${label} · ${comingSoon}`,handler);
+  button.disabled = !released(id);
+  return button;
+}
 const cleared = new Set();
 const lastKey = profileKey("qa-evolution:last");
 const done = id => cleared.has(id);

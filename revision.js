@@ -36,7 +36,7 @@ function revisionPlan(entries,now) {
     const id = planet.ids.at(-1);
     const item = entries[id];
     const due = reviewDate(item);
-    if (due!==null) scheduled.push({planet,id,due});
+    if (due!==null && released(id)) scheduled.push({planet,id,due});
     if (item?.revision?.level===reviewGaps.length) retained++;
     let focus;
     for (const mission of planet.ids) {
@@ -50,6 +50,7 @@ function revisionPlan(entries,now) {
         entry.firstHinted ? 2 : mistakes ? 1 : 0;
       if (priority && (!focus || priority>focus.priority)) focus = {planet,id:mission,priority};
     }
+    if (!released(id)) continue;
     if (item?.revision?.score<3) practice.push({planet,id:focus?.id ?? id,priority:4});
     else if (focus && !item?.revision) practice.push(focus);
   }

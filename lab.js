@@ -72,8 +72,8 @@ function showMap() {
     const full = count === ids.length;
     const next = ids.find(id => !done(id)) ?? ids[0];
     const required = prerequisite(next);
-    card.disabled = !!required;
-    const action = required ? `${tr("First")} «${byId.get(required).name}» · ${worldAt(required).title}` :
+    card.disabled = !released(next) || !!required;
+    const action = !released(next) ? comingSoon : required ? `${tr("First")} «${byId.get(required).name}» · ${worldAt(required).title}` :
       full ? tr("✓ Completed · Replay") : count ? `${tr("Continue")} · ${byId.get(next).name}` : tr("Start");
     const track = worldAt(next).track ?? engine;
     card.innerHTML = `<span class="sky ${track}-sky" aria-hidden="true">${art[engine] ?? `<span class="worldIcon">${icon}</span>`}</span>
@@ -145,6 +145,11 @@ function win() {
     $("feedback").textContent = tr("Solution accepted. Pass the knowledge check to earn the star.");
     go.disabled = false;
     go.textContent = tr("Knowledge check");
+    if (worldAt(current).robotZone!==undefined) {
+      const story = robotStories[worldAt(current).robotZone];
+      $("feedback").textContent = tr("Break all three shields with code. A failed trial resets the battle.");
+      go.textContent = `${story.enemy} ${story.boss} →`;
+    }
     go.onclick = () => openCheck(current,win);
     return;
   }
@@ -158,6 +163,19 @@ function win() {
   lock(true);
   $("feedback").className = "success";
   $("feedback").textContent = `★ ${byId.get(current).win}`;
+  const planet = worldAt(current);
+  if (released(current) && current===planet.ids.at(-1)) {
+    const story = robotStories[planet.robotZone];
+    $("feedback").append(node("p",story.ending));
+    if (!reward) $("feedback").append(action(`${tr("✓ Replay")} · ${story.boss}`,()=>{
+      robotBoss($("checkpoint"),planet.robotZone,false,(score,form,submit,close)=>{
+        if (score<3) return true;
+        submit.replaceWith(node("p",`★ 3/3 · ${story.ending}`));
+        close.focus();
+        return false;
+      });
+    }));
+  }
   if (reward) $("feedback").append(`\n\n🏆 ${tr("A new achievement")}: ${reward[2]}`);
   if (journal && byId.get(current).discuss) {
     $("feedback").append(node("p",byId.get(current).discuss),action(tr("Explain to the captain"),()=>{
@@ -173,10 +191,15 @@ function win() {
     next = activeRoute.replay ? route[route.indexOf(current)+1] : nextRouteMission(route);
   }
   const stage = schoolRoutes.findIndex(([, ,ids])=>ids===activeRoute?.ids);
-  if (!next && stage>=0 && !activeRoute.replay && schoolRoutes[stage+1]) {
+  if (!next && stage>=0 && !activeRoute.replay && schoolRoutes[stage+1]?.[2].some(released)) {
     const [title,,ids] = schoolRoutes[stage+1];
     go.textContent = `${tr("Next")} · ${title} →`;
     go.onclick = ()=>launchRoute(title,ids,nextRouteMission(ids));
+    return;
+  }
+  if (next && !released(next)) {
+    go.textContent = `${worldAt(next).title} · ${comingSoon}`;
+    go.onclick = ()=>showCourse();
     return;
   }
   go.textContent = activeRoute ? next ? `${tr("Next")} · ${byId.get(next).name} →` : tr("✓ Route complete →") :
@@ -185,6 +208,7 @@ function win() {
 }
 
 function openGame(index) {
+  if (!released(index)) return showCourse();
   const fromMap = $("play").hidden;
   showPanel("play","courseLink");
   if (!activeRoute && !worldAt(index).track) {

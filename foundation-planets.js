@@ -3,10 +3,17 @@
 // Before the functions module, the learner writes statements, not a test harness.
 function statementTask(names,result,starter) {
   return {
-    starter,fn:"solve",
+    starter,fn:"solve",inputs:names,output:result,
     wrap:code=>`function solve([${names.join(", ")}]) {\n${code}\nreturn ${result};\n}`,
     caseLabel:(inputs,value)=>`${names.map((key,i)=>`${key} = ${JSON.stringify(inputs[i])}`).join(", ")}\n→ ${result} = ${JSON.stringify(value)}`
   };
+}
+
+function robotTask(id,topic,title,intro,names,result,starter,tests,hint,win) {
+  const name = id.endsWith("-trace") || id==="compare-equal" ? tr("Experiment") :
+    id.endsWith("-predict") || id==="compare-order" ? tr("Challenge") : tr("Review AI code");
+  return {id,topic,name,title:tr(title),intro:tr(intro),hint:tr(hint),win:tr(win),
+    ...statementTask(names,result,starter),tests};
 }
 
 // The project contract rounds the discounted subtotal before comparing it with $100.
@@ -27,28 +34,12 @@ const foundationPlanets = [
     description:tr("Reconstruct a receipt and tell a percentage from a fixed discount."),
     example:tr("A 10% discount and a $10 coupon look identical on a $100 cart. Change the price."),
     items:[
-      {
-        id:"math-trace",topic:"operators",name:tr("Experiment"),title:tr("One fee per shipment"),
-        intro:tr("Use * for multiplication and / for division. They run before + and -. Parentheses override that order. Trace the bill: three tickets, one booking fee, two travelers splitting the cost."),
-        lines:[["const price = 12;","price",12],["const tickets = 3;","tickets",3],["const bill = price * tickets + 4;","bill",40],["const share = bill / 2;","share",20]],
-        hint:tr("Multiply first. Add $4 only once, then divide by two."),
-        win:tr("Each traveler pays $20. Moving the fee inside the multiplication would charge it three times.")
-      },
-      {
-        id:"math-predict",topic:"operators",name:tr("Prediction"),title:tr("The last crate"),
-        intro:tr("The % operator returns the remainder, not a percentage. Each full crate holds six sensors. How many sensors are left over?"),
-        predict:true,sample:"const sensors = 29;\nreturn sensors % 6;",options:[4,5,6],
-        hint:tr("Four full crates hold 24 sensors."),
-        win:tr("29 = 4 × 6 + 5. An exact multiple leaves zero.")
-      },
-      {
-        id:"math-probe",topic:"operators",name:tr("Test design"),title:tr("A misleading $100 test"),
-        intro:tr("Take 10% off the price, then add $5 shipping. Pick one price that exposes both mistakes: subtracting $10 and discounting shipping."),
-        interact:bugRadar,inputs:[50,100,150],budget:1,expected:p=>p-p*10/100+5,
-        bugs:[["price - 10 + 5",p=>p-10+5],["(price + 5) * 0.9",p=>(p+5)*0.9]],
-        hint:tr("Choose a price where 10% is not $10."),
-        win:tr("A test can pass because of the data rather than the code.")
-      },
+      robotTask("math-trace","operators","Space courier","Each step costs 2 sparks plus 1 per parcel on board. Multiply the whole cost by steps. Try parentheses: * runs before +.",
+        ["steps","boxes"],"energy","const energy = 2 + boxes * steps;",[[[4,2],16],[[3,1],9],[[2,0],4]],"Group (2 + boxes) first.","The cargo surcharge applies to every step."),
+      robotTask("math-predict","operators","The last crate","A full crate holds 6 cells. Only the leftovers can power the robot. Replace division / with the remainder operator %.",
+        ["cells"],"energy","const energy = cells / 6;",[[[29],5],[[14],2],[[12],0]],"Four crates hold 24 cells.","An exact multiple leaves zero."),
+      robotTask("math-probe","operators","Double charge","AI billed the launch fee for every parcel. Repair total: multiply price by boxes and add fee just once.",
+        ["price","boxes","fee"],"total","const total = (price + fee) * boxes;",[[[5,2,3],13],[[9,1,4],13],[[2,4,0],8]],"Try one parcel. Would that expose the bug?","One parcel hid the error. Two exposed it."),
       {
         id:"math-bill",topic:"operators",name:tr("Practice"),title:tr("Incident 03 · Coupon scope"),
         intro:tr("Declare total. Apply the percentage off to all units of price, then add fee once. All inputs are numbers. For 20% off, subtract subtotal * 20 / 100."),
@@ -69,28 +60,12 @@ const foundationPlanets = [
     description:tr("Test equality, data types and inclusive boundaries."),
     example:tr("Test a $50 minimum at $49.99, $50 and $50.01."),
     items:[
-      {
-        id:"compare-equal",topic:"comparison",name:tr("Prediction"),title:tr("A status code in disguise"),
-        intro:tr("A comparison produces true or false. === requires the same type and value. == can convert types. A response must contain the number 200. Will this check pass?"),
-        sample:'const status = "200";\nreturn status === 200;',predict:true,options:[true,false],
-        hint:tr("The quotation marks matter to ===."),
-        win:tr("The text \"200\" is not the number 200. A loose comparison would mask the contract violation.")
-      },
-      {
-        id:"compare-order",topic:"comparison",name:tr("Prediction"),title:tr("Page 10 before page 2"),
-        intro:tr("When both sides are strings, < and > compare character by character. For numbers they compare magnitude. Predict the result before converting the page numbers."),
-        sample:'return "10" < "2";',predict:true,options:[true,false],
-        hint:tr("The first different characters are 1 and 2."),
-        win:tr("The text comparison is true. Number(\"10\") < Number(\"2\") is false.")
-      },
-      {
-        id:"compare-edge",topic:"comparison",name:tr("Test design"),title:tr("Exactly at the limit"),
-        intro:tr("A parcel may weigh at most 20 kg. <= includes the limit. Pick two inputs that catch a strict cutoff and a scale that accepts 21 kg."),
-        interact:bugRadar,inputs:[0,19,20,21,22],budget:2,expected:x=>x<=20,
-        bugs:[["kg < 20",x=>x<20],["kg <= 21",x=>x<=21]],
-        hint:tr("Try the last valid integer and the first invalid one."),
-        win:tr("20 catches a rejected valid parcel. 21 catches an accepted overweight parcel.")
-      },
+      robotTask("compare-equal","comparison","Airlock 50","The door opens at 50% or above. Test 49, 50 and 51. A comparison gives true or false. Does > include 50?",
+        ["charge"],"open","const open = charge > 50;",[[[50],true],[[49],false],[[51],true]],"Use >= to include the threshold.","Exactly 50 exposed the locked door."),
+      robotTask("compare-order","comparison","Wrong runway","Take off only if speed is below limit. Both readings are text. Convert them to numbers first.",
+        ["speed","limit"],"open","const open = speed < limit;",[[["2","10"],true],[["10","2"],false],[["3","3"],false]],"The first different characters are 1 and 2.","The text comparison is true. Number(\"10\") < Number(\"2\") is false."),
+      robotTask("compare-edge","comparison","Counterfeit pass","AI used ==, which can convert text to a number. Accept only the numeric code 200, never the text “200”.",
+        ["code"],"open","const open = code == 200;",[[[200],true],[["200"],false],[[201],false]],"The quotation marks matter to ===.","Strict equality checks both type and value."),
       {
         id:"compare-stock",topic:"comparison",name:tr("Practice"),title:tr("Incident 04 · Last seat"),
         intro:tr("Declare available as a boolean. A reservation succeeds when the seats left are at least the requested quantity. Both fields contain numeric text. >= includes equality."),

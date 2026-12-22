@@ -3,37 +3,19 @@
 const corePlanets = [
   {
     title:tr("Memory"),icon:"◫",guide:"Grammar_and_types",
-    description:tr("Trace assignments and swap two shipment IDs without losing either one."),
+    description:tr("Power up the robot, save a backup and swap two cargo tags."),
     example:tr("Save the balance before a payment. Reading it twice after the payment cannot tell you what changed."),
     items:[
-      {
-        id:"memory-trace",topic:"variables",name:tr("Experiment"),title:tr("Where did the fuel go?"),
-        intro:tr("Read from top to bottom. let creates a name you can reassign. const keeps its first assignment. The right side of = is read before the left side changes. Step through the log, then predict the last line."),
-        lines:[["let fuel = 80;","fuel",80],["const saved = fuel;","saved",80],["fuel = 15;","fuel",15],["fuel = saved;","fuel",80]],
-        hint:tr("saved copied the number 80. Changing fuel did not change saved."),
-        win:tr("The backup restored 80. A copied number is not a live link.")
-      },
-      {
-        id:"memory-predict",topic:"variables",name:tr("Prediction"),title:tr("The missing receipt"),
-        intro:tr("A test records a balance in dollars. return shows the final result. Which balance will the receipt show?"),
-        sample:"let balance = 120;\nconst receipt = balance;\nbalance = 75;\nreturn receipt;",
-        predict:true,options:[75,120,45],
-        hint:tr("Read the line that creates receipt. No subtraction takes place."),
-        win:tr("The receipt still shows $120. The current balance is $75.")
-      },
-      {
-        id:"memory-review",topic:"variables",name:tr("Review AI code"),title:tr("A green test that proves nothing"),
-        intro:tr("AI wrote a test for a refund. Both readings show $90, even though the original balance was $40. Which edit captures the original balance?"),
-        sample:"let balance = 40;\nbalance = 90;\nconst before = balance;\nconst after = balance;",
-        options:[tr("Move before above the refund."),tr("Change before from const to let."),tr("Set before to 40 in every test.")],
-        answer:0,misses:["",tr("Changing the declaration does not change when the value is read."),tr("Try a customer starting with $65. A fixed answer would hide the defect.")],
-        hint:tr("Capture the starting state before the action under test."),
-        win:tr("A useful test observes the state on both sides of the action.")
-      },
+      robotTask("memory-trace","variables","Last spark","Run first. Each step costs one spark. Change 2 in the editor to stop exactly on the star. let gives a value a name.",
+        [],"energy","let energy = 2;",[[[],4]],"Count the gaps, not the tiles.","The robot read energy and took exactly four steps."),
+      robotTask("memory-predict","variables","Plug in the spare","The dock supplies a different spare battery on each run. Replace the zero on line 2 with the name of that input.",
+        ["spare"],"energy","let energy = 1;\nenergy = 0;",[[[4],4],[[2],2],[[3],3]],"Read the right side of = first. Then replace the old energy.","With let you can change the value without declaring it twice."),
+      robotTask("memory-review","variables","Blackout","AI saved the battery after the blackout. Move the const line so saved remembers the original charge. Step through to watch both values.",
+        ["energy"],"energy","energy = 0;\nconst saved = energy;\nenergy = saved;",[[[4],4],[[3],3],[[1],1]],"Capture the starting state before the action under test.","The backup survives the blackout. A copied number is not a live link."),
       {
         id:"memory-swap",topic:"variables",name:tr("Practice"),title:tr("Incident 01 · Swapped parcels"),
         intro:tr("The scanner supplies two different parcel IDs, left and right. The code loses one ID. Rewrite the assignments so the parcels swap places. The test reads both IDs in order. Do not hard-code them."),
-        starter:"left = right;\nright = left;",fn:"swap",
+        starter:"left = right;\nright = left;",fn:"swap",inputs:["left","right"],
         caseLabel:([left,right],[a,b])=>`left = ${left}, right = ${right}\n→ left = ${a}, right = ${b}`,
         resultLabel:value=>Array.isArray(value) ? `left = ${describeValue(value[0])}, right = ${describeValue(value[1])}` : describeValue(value),
         wrap:code=>`function swap([left, right]) {\n${code}\nreturn [left, right];\n}`,
@@ -54,34 +36,16 @@ const corePlanets = [
     description:tr("Distinguish text from numbers and repair a checkout total."),
     example:tr("A form field returns text. Check the type before using its value in a calculation."),
     items:[
-      {
-        id:"types-trace",topic:"types",name:tr("Experiment"),title:tr("Two different twos"),
-        intro:tr("Quotes make a string. Without quotes, 2 is a number. With text, + joins the values. With two numbers it adds them. Number converts numeric text. Step through the scanner and predict the total."),
-        lines:[['const raw = "2";',"raw","2"],["const label = raw + 3;","label","23"],["const qty = Number(raw);","qty",2],["const total = qty + 3;","total",5]],
-        hint:tr("qty is a number, not the original string."),
-        win:tr("The label is text, but the total is the number 5.")
-      },
-      {
-        id:"types-predict",topic:"types",name:tr("Prediction"),title:tr("What did the API receive?"),
-        intro:tr("typeof returns the type name as text. Predict the type of the result, not the type of the first value."),
-        sample:'const fee = 5;\nconst price = "12";\nreturn typeof (fee + price);',
-        predict:true,options:["number","string","boolean"],
-        hint:tr("One string is enough to turn + into a text join. A boolean is true or false."),
-        win:tr("5 + \"12\" produces the string \"512\". The order changes the text, not its type.")
-      },
-      {
-        id:"types-review",topic:"type-conversions",name:tr("Review AI code"),title:tr("The $125 delivery"),
-        intro:tr("Delivery costs $5. AI converted the result to a number, but a $12 order still costs $125. Choose the calculation that works for any numeric price string."),
-        sample:'const price = "12";\nconst fee = 5;\nreturn Number(price + fee);',
-        options:["price + Number(fee)","Number(price) + fee","Number(fee + price)"],answer:1,
-        misses:[tr("The fee is already numeric. The price is still text."),"",tr("That joins the values into 512 before converting.")],
-        hint:tr("Convert the text before adding the fee."),
-        win:tr("A numeric result alone does not prove that the calculation was correct.")
-      },
+      robotTask("types-trace","types","Overload!","Run the charger. Why does it show “23” instead of 5? Quotes turn 2 into text. Remove them and run again.",
+        [],"energy",'const cell = "2";\nconst energy = cell + 3;',[[[],5]],"With text, + joins. With numbers, + adds.","Five sparks, not the label “23”."),
+      robotTask("types-predict","types","Scanner lock","A number opens the lock. A string must not. typeof cell tells you the type. Fix the type name between the quotes.",
+        ["cell"],"open",'const open = typeof cell === "string";',[[[2],true],[["2"],false],[[0],true]],"Compare typeof cell to \"number\" using ===.","A zero can be a number too."),
+      robotTask("types-review","type-conversions","Hot wiring","AI converted the charge too late. Use Number(cell) before adding the boost.",
+        ["cell","boost"],"energy","const energy = Number(cell + boost);",[[["2",3],5],[["03",1],4],[["0",2],2]],"Convert cell first, then add boost.","Convert before adding. Once joined, the digits are one value."),
       {
         id:"types-checkout",topic:"type-conversions",name:tr("Practice"),title:tr("Incident 02 · Checkout"),
         intro:tr("Two fields, price and shipping, contain valid dollar amounts as text. Write a line declaring total as their numeric sum. Both fields can change. The test reads total automatically."),
-        starter:"const total = price + shipping;",fn:"checkout",
+        starter:"const total = price + shipping;",fn:"checkout",inputs:["price","shipping"],
         caseLabel:([price,shipping],expected)=>`price = "${price}", shipping = "${shipping}"\n→ total = ${expected}`,
         wrap:code=>`function checkout([price, shipping]) {\n${code}\nreturn total;\n}`,
         extraCase:()=>{
@@ -108,6 +72,10 @@ const schoolStages = [
       worlds.find(w=>w.track==="browser"),automationPlanets.at(-1)]}
 ];
 const schoolPlanets = schoolStages.flatMap(stage=>stage.planets);
+for (const [index,planet] of corePlanets.slice(0,4).entries()) {
+  planet.robotZone = index;
+  planet.items.at(-1).name = tr("Bug hunt");
+}
 const newPlanets = schoolPlanets.filter(planet=>!planet.track);
 const prerequisites = [];
 for (const planet of schoolPlanets) {

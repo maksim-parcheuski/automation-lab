@@ -97,7 +97,7 @@ function stats(el,report) {
     if (item.check) row.append(node("p",checkSummary(item.check)));
     if (item.code!==undefined) row.append(node("pre",item.code));
     if (captainMode) row.append(action(tr("Review mission"),()=>showReview(report.pilot,id)));
-    else row.append(action(tr("To the mission"),()=>openGame(reachableMission(id))));
+    else row.append(missionAction(id,tr("To the mission"),()=>openGame(reachableMission(id))));
     el.append(row);
   }
 }
@@ -156,11 +156,11 @@ function showMissionReview() {
   }
 }
 function pilotNext(plan,target) {
-  const assigned = assignedMissions(plan);
+  const assigned = assignedMissions(plan).filter(released);
   const route = nextRouteMission(assigned) ? [tr("Captain’s assignments"),"",assigned] : target.route;
-  if (route) return {id:nextRouteMission(route[2]),route};
-  if (target.last) return {id:target.last};
-  const school = schoolRoutes.find(([, ,ids])=>nextRouteMission(ids));
+  if (route && released(nextRouteMission(route[2]))) return {id:nextRouteMission(route[2]),route};
+  if (released(target.last)) return {id:target.last};
+  const school = schoolRoutes.find(([, ,ids])=>released(nextRouteMission(ids)));
   return school && {id:nextRouteMission(school[2]),route:school};
 }
 
@@ -189,7 +189,7 @@ function showLogOverview() {
     start.className = "primaryCrew";
     hero.append(node("h2",byId.get(id).title),node("span",route ?
       `${route[0]} · ${worldAt(id).title} · ${route[2].filter(done).length}/${route[2].length}` : worldAt(id).title),start);
-  } else hero.append(node("h2",tr("Guided course complete")),action(tr("Course"),()=>showCourse()));
+  } else hero.append(node("h2",comingSoon),action(tr("Course"),()=>showCourse()));
 
   const feedback = node("section");
   const unread = unreadReview();
@@ -212,7 +212,7 @@ function showLogOverview() {
   for (const {id,item,answered} of active) {
     const row = node("div");
     row.append(node("small",answered ? tr("SOS · Answer received") : when(item.sosAt ?? item.last)),
-      action(byId.get(id).title,()=>{
+      missionAction(id,byId.get(id).title,()=>{
         openGame(reachableMission(id));
         if (current===id) $("askCaptain").click();
       }));
@@ -317,7 +317,7 @@ function showInbox() {
       showInbox();
     } catch (error) { storageError(error); }
   }));
-  const assigned = assignedMissions(reply);
+  const assigned = assignedMissions(reply).filter(released);
   const next = assigned.find(id=>!done(id));
   if (next) {
     const resume = action(`${tr("Continue the expedition")} · ${assigned.filter(done).length}/${assigned.length} →`,()=>
@@ -340,12 +340,12 @@ function showInbox() {
     if (r.request) {
       const due = needsCheck(id);
       card.append(node("b",due ? tr("Captain requested a knowledge check") : `✓ ${tr("Knowledge check")}`));
-      if (due && done(id)) card.append(action(tr("Knowledge check"),()=>openCheck(id,()=>{
+      if (due && done(id)) card.append(missionAction(id,tr("Knowledge check"),()=>openCheck(id,()=>{
         updateOrders();
         announce("✓ 3/3");
       })));
     }
-    card.append(action(prerequisite(id) ? tr("Start training →") : tr("Open →"),()=>{
+    card.append(missionAction(id,prerequisite(id) ? tr("Start training →") : tr("Open →"),()=>{
       if (r.assigned) launchRoute(tr("Captain’s assignments"),assigned,reachableMission(id));
       else openGame(reachableMission(id));
     }));
@@ -580,7 +580,7 @@ function showReview(pilot,lesson,scroll=true) {
   select.setAttribute("aria-label",tr("Mission to review"));
   for (const world of worlds) {
     const group = node("optgroup");
-    group.label = world.title;
+    group.label = released(world.ids[0]) ? world.title : `${world.title} · ${comingSoon}`;
     for (const id of world.ids) {
       const item = report.entries[id];
       const pending = plan.entries[id]?.request && checkDue(id,item,plan.entries[id]);
@@ -594,7 +594,7 @@ function showReview(pilot,lesson,scroll=true) {
   const unfinished = lessons.find(game=>reviewDrafts.has(draftId(pilot,game.id)));
   const queue = pendingRequests(Object.values(crew));
   select.value = lesson ?? unfinished?.id ?? queue.find(r=>r.pilot===pilot)?.id ??
-    ids.find(id=>report.entries[id].sos) ?? ids[0] ?? lessons[0].id;
+    ids.find(id=>report.entries[id].sos) ?? ids[0] ?? coreIds[0];
   const editor = node("div");
   editor.className = "console";
   const notes = node("div");
@@ -662,6 +662,7 @@ function showReview(pilot,lesson,scroll=true) {
     if (item?.check) notes.append(node("p",checkSummary(item.check)));
     const requested = plan.entries[id]?.request && checkDue(id,item,plan.entries[id]);
     requestCheck.checked = draft ? draft.requestCheck : !!requested;
+    requestCheck.disabled = !released(id) && !requestCheck.checked;
     if (requested) notes.append(node("b",tr("Captain requested a knowledge check")));
     const game = byId.get(id);
     const prompt = node("details");
@@ -675,6 +676,7 @@ function showReview(pilot,lesson,scroll=true) {
     status.value = item?.passed ? review?.status ?? "pending" : "pending";
     status.disabled = !item?.passed;
     assigned.checked = !!review?.assigned;
+    assigned.disabled = !released(id) && !assigned.checked;
     comment.value = review?.comment ?? "";
     updateSendButton();
   }
@@ -732,9 +734,9 @@ function showReview(pilot,lesson,scroll=true) {
   saved.id = "reviewMessage";
   const presets = node("details");
   presets.append(node("summary",tr("Assign entire route")));
-  for (const [title,description,ids] of routesQA) {
-    const pending = ids.filter(id=>!report.entries[id]?.passed && !plan.entries[id]?.assigned);
-    const button = action(`${title} · +${pending.length}`,()=>{
+  for (const [title,description,ids] of [coreRoute,...routesQA]) {
+    const pending = ids.filter(id=>released(id) && !report.entries[id]?.passed && !plan.entries[id]?.assigned);
+    const button = action(`${title} · ${ids.some(released) ? `+${pending.length}` : comingSoon}`,()=>{
       if (pending.some(id=>reviewDrafts.has(draftId(pilot,id)))) {
         saved.textContent = tr("First save or cancel drafts of missions of this route.");
         return;

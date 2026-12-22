@@ -99,11 +99,15 @@ function openProjectChannel({project,title}) {
   renderTeams(false,project);
 }
 
-function missionOptions(select,excluded=[]) {
+function missionOptions(select,excluded=[],contracts=false) {
   const skip = new Set(excluded);
   for (const world of worlds) {
     const group = node("optgroup");
     group.label = world.title;
+    if (contracts && !released(world.ids[0])) {
+      group.label += ` · ${comingSoon}`;
+      group.disabled = true;
+    }
     for (const id of world.ids) {
       if (!skip.has(id)) group.append(new Option(lessonName(id),id));
     }
@@ -188,7 +192,11 @@ function renderTeams(managing,project) {
     const route = node("select");
     route.setAttribute("aria-label",tr("Team route"));
     route.add(new Option(tr("No active route"),""));
-    for (const [name,,ids] of routesQA) route.add(new Option(name,ids[0]));
+    for (const [name,,ids] of routesQA) {
+      const option = new Option(released(ids[0]) ? name : `${name} · ${comingSoon}`,ids[0]);
+      option.disabled = !released(ids[0]);
+      route.add(option);
+    }
     route.value = team.route ?? "";
     const invite = field(tr("Learner account ID"));
     card.append(route,command(tr("Assign route to everyone"),async()=>{
@@ -319,7 +327,7 @@ function renderTeams(managing,project) {
         section.append(node("b",`${tr("Contract")} · ${specialties[m.specialty]} · ${lessonName(m.contract)}`),
           node("small",m.contracted ? `✓ +25 QC` : tr("Captain confirmation unlocks a 25 QC bonus.")));
         if (!managing && !m.contracted && m.pilot===journal.pilot) {
-          section.append(action(tr("Start contract"),()=>launchProject(team,[m.contract])));
+          section.append(missionAction(m.contract,tr("Start contract"),()=>launchProject(team,[m.contract])));
         }
       }
       if (managing && team.captain===uid && m.learner!==uid) {
@@ -331,7 +339,7 @@ function renderTeams(managing,project) {
         const task = node("select");
         task.setAttribute("aria-label",tr("Contract"));
         task.add(new Option(tr("No contract"),""));
-        missionOptions(task,m.awarded);
+        missionOptions(task,m.awarded,true);
         if (m.contract && !m.contracted) task.value = m.contract;
         offer.append(node("summary",tr("Assign role and contract")),role,task,command(tr("Save"),async()=>{
           await checked(cloudClient.rpc("qa_dispatch",{t:team.id,student:m.learner,job:task.value || null,specialty_name:role.value}));
@@ -358,7 +366,7 @@ function renderTeams(managing,project) {
         }
         section.append(node("small",m.learner),all);
       } else if (m.pilot===journal.pilot) {
-        if (ids.length) section.append(action(tr("Continue the expedition"),()=>launchProject(team,ids)));
+        if (ids.length) section.append(missionAction(ids[0],tr("Continue the expedition"),()=>launchProject(team,ids)));
         section.append(command(tr("Share latest progress"),async()=>{
           await syncTeamProgress();
           if (valid()) $("teamSyncState").textContent = "";

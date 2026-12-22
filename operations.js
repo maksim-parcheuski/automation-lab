@@ -296,7 +296,7 @@ function renderExpedition(session) {
     }
     panel.append(node("small",tr("Everyone must finish. Captain confirmation awards 200 QC once per pilot and route across all teams.")));
     if (!lead) {
-      panel.append(action(tr("Continue the expedition"),()=>launchProject(session.team,ids)));
+      panel.append(missionAction(ids[0],tr("Continue the expedition"),()=>launchProject(session.team,ids)));
       if (rewarded) panel.append(node("b",`✓ ${tr("Reward received")} · 200 QC`));
     } else if (canReward) {
       panel.append(action(tr("Confirm expedition"),()=>{
@@ -305,7 +305,7 @@ function renderExpedition(session) {
     } else if (participants && participants===finished) panel.append(node("b",`✓ ${tr("All pilots rewarded")}`));
   }
   if (!lead && byId.has(contract)) {
-    panel.append(action(`${tr("Start contract")} · ${lessonName(contract)} →`,()=>launchProject(session.team,[contract])));
+    panel.append(missionAction(contract,`${tr("Start contract")} · ${lessonName(contract)} →`,()=>launchProject(session.team,[contract])));
   }
 }
 

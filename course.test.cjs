@@ -794,6 +794,10 @@ test("every English UI and lesson string has both translations",()=>{
     if (file==="translations.js") continue;
     for (const [,literal] of read(file).matchAll(/\btr\(("(?:[^"\\]|\\.)*")\)/g)) keys.push(JSON.parse(literal));
   }
+  for (const planet of vm.runInContext("corePlanets.slice(0,4)",context)) {
+    for (const game of planet.items) keys.push(game.title,game.intro,game.hint,game.win);
+    for (const trial of vm.runInContext("escapeTrials",context)(planet.robotZone,0)) keys.push(trial.intro);
+  }
   for (const text of keys) {
     assert.doesNotMatch(text,/[а-яё]/i);
     assert.ok(dictionary[text]?.[0] && dictionary[text]?.[1],text);
@@ -860,13 +864,38 @@ test("assigning a route retains earlier reviews and does not edit a saved packet
   assert.ok(!plan.entries.route);
 });
 
-test("pilot overview resolves assignment preparation before resuming a personal course",()=>{
+test("pilot overview skips unreleased assignments and resolves preparation for playable ones",()=>{
   const {pilotNext,coreRoute}=vm.runInContext("({pilotNext,coreRoute})",context);
   const target={route:coreRoute};
   const plan={entries:{formula:{assigned:true}}};
-  assert.equal(pilotNext(plan,target).id,"color");
+  assert.equal(pilotNext(plan,target).id,"memory-trace");
+  plan.entries["memory-swap"]={assigned:true};
+  assert.equal(pilotNext(plan,target).route[2].join(),"memory-swap");
+  assert.equal(pilotNext(plan,target).id,"memory-trace");
   assert.equal(pilotNext(null,target).id,"memory-trace");
-  assert.equal(pilotNext(null,{last:"step"}).id,"step");
+  assert.equal(pilotNext(null,{last:"step"}).id,"memory-trace");
+});
+
+test("robot battles reject broken starters and accept general repairs on changing maps",()=>{
+  const {escapeTrials,released}=vm.runInContext("({escapeTrials,released})",context);
+  const repairs = [
+    ["let energy=spare;","const backup=signal; signal=0;","const kept=left; left=right; right=kept;"],
+    ["const energy=Number(raw);","const kind=typeof signal;","const energy=Number(main)+Number(spare);"],
+    ["const share=(red+blue)/2;","const energy=cells%6;","const total=(steps*2+boxes*3)*(100-off)/100;"],
+    ["const open=pass===key;","const open=Number(speed)<Number(limit);","const open=charge>=min;"]
+  ];
+  for (const [zone,solutions] of repairs.entries()) {
+    for (const seed of [0,1,2,3,79]) {
+      for (const [index,trial] of escapeTrials(zone,seed).entries()) {
+        const solve = code=>vm.runInNewContext(`${trial.wrap(code)}; solve`);
+        const broken = solve(trial.starter);
+        const fixed = solve(solutions[index]);
+        assert.ok(trial.tests.some(([input,expected])=>!course.matchesExpected(broken(input),expected)),trial.intro);
+        for (const [input,expected] of trial.tests) assert.ok(course.matchesExpected(fixed(input),expected),trial.intro);
+      }
+    }
+  }
+  for (const {id} of course.lessons) assert.equal(released(id),/^(memory|types|math|compare)-/.test(id),id);
 });
 
 test("flight log keeps changed comments first and distinguishes reopened SOS",()=>{

@@ -104,8 +104,8 @@ function reachableMission(id) {
 function sendSignal() {
   if (flight) return;
   if ($("galaxy").hidden) changeView("space");
-  const available = availableSignals();
-  const pool = available.length ? available : worlds.map(w=>w.ids[0]);
+  const available = availableSignals().filter(released);
+  const pool = available.length ? available : worlds.map(w=>w.ids[0]).filter(released);
   const choices = pool.length>1 ? pool.filter(id=>id!==selectedMission) : pool;
   targetMission(choices[Math.floor(Math.random()*choices.length)],true);
   tone(784);
@@ -142,7 +142,9 @@ function resumeTarget() {
   try { saved = pilotStorage.getItem(routeKey); }
   catch (error) { storageError(error); }
   const route = suggestedRoute(saved,last,reply);
-  return {last,route};
+  if (route && released(nextRouteMission(route[2]))) return {last,route};
+  if (released(last)) return {last};
+  return {route:released(nextRouteMission(coreIds)) ? coreRoute : undefined};
 }
 
 function renderResume() {
@@ -164,6 +166,7 @@ function renderResume() {
 }
 
 function launchRoute(title,ids,id,project) {
+  if (!released(id)) return showCourse();
   if (!project && schoolRoutes.some(route=>route[2]===ids) && !ids.includes(id)) {
     const stage = schoolRoutes.find(route=>route[2].includes(id));
     if (stage) [title,,ids] = stage;
@@ -183,8 +186,9 @@ function showItinerary() {
   if (assigned.length) routes.unshift([tr("Captain’s assignments"),tr("For a closed mission, we'll get training first."),assigned]);
   for (const [title,description,ids] of routes) {
     const row = node("section");
-    const next = ids.find(id=>!done(id));
-    const start = reachableMission(next ?? ids[0]);
+    const next = ids.find(id=>released(id) && !done(id));
+    const first = next ?? ids.find(released);
+    const start = first && reachableMission(first);
     const bar = node("progress");
     bar.max = ids.length;
     bar.value = ids.filter(done).length;
@@ -198,7 +202,7 @@ function showItinerary() {
     }
     const label = !next ? tr("✓ Replay") : start!==next ? tr("Preparation") : bar.value ? tr("Continue") : tr("Start");
     row.append(node("h2",title),node("span",description),bar,
-      action(`${label} · ${byId.get(start).title} →`,()=>launchRoute(title,ids,start)),list);
+      start ? action(`${label} · ${byId.get(start).title} →`,()=>launchRoute(title,ids,start)) : node("b",comingSoon),list);
     el.append(row);
   }
 }
@@ -283,7 +287,7 @@ function chartGalaxy() {
     if (saved==="list" || saved==="route") mode = saved;
     last ??= pilotStorage.getItem(lastKey);
   } catch (error) { storageError(error); }
-  dock = worldAt(last) ?? worlds[0];
+  dock = released(last) ? worldAt(last) : worlds[0];
   if (!$("ship").hasChildNodes()) {
     initHangar();
     new ResizeObserver(drawSpace).observe(planets);
@@ -295,8 +299,8 @@ function chartGalaxy() {
     const next = ids.find(id=>!done(id)) ?? ids[0];
     const required = prerequisite(next);
     const planet = planetButton(i,title,count/ids.length,
-      required ? tr("Locked") : count===ids.length ? tr("✓ Completed") : `★ ${count}/${ids.length}`);
-    planet.classList.toggle("locked",!!required);
+      !released(next) ? comingSoon : required ? tr("Locked") : count===ids.length ? tr("✓ Completed") : `★ ${count}/${ids.length}`);
+    planet.classList.toggle("locked",!!required || !released(next));
     planet.classList.toggle("explored",count===ids.length);
     const inspect = () => targetMission(next);
     planet.onpointerenter = event => {
@@ -308,12 +312,13 @@ function chartGalaxy() {
     planet.onfocus = inspect;
     planet.onclick = () => {
       inspect();
-      if (!required) flyTo(next);
+      if (!required && released(next)) flyTo(next);
       else $("launch").focus({preventScroll:true});
     };
     planets.append(planet);
   });
-  targetMission(resumeLesson() ?? dock.ids[0]);
+  const resume = resumeLesson();
+  targetMission(released(resume) ? resume : dock.ids[0]);
   setMapMode(mode);
 }
 
@@ -328,7 +333,13 @@ function targetMission(id,signal=false) {
   $("destination").textContent = `${signal ? tr("✦ Signal · ") : ""}${world.title} / ${byId.get(id).name}`;
   $("brief").textContent = required ? `${tr("First complete")} «${byId.get(required).title}» ${tr("in the world")} «${worldAt(required).title}».`
     : signal ? byId.get(id).title : world.description;
-  $("launch").textContent = required ? tr("Preparation →") : tr("Launch →");
+  if (released(id) && !required && !signal) {
+    const story = robotStories[world.robotZone];
+    $("brief").textContent = `${story.name} · ${story.story}`;
+  }
+  $("launch").disabled = !released(id);
+  if (!released(id)) $("brief").textContent = world.description;
+  $("launch").textContent = !released(id) ? comingSoon : required ? tr("Preparation →") : tr("Launch →");
   $("launch").onclick = () => flyTo(reachableMission(id));
 }
 
