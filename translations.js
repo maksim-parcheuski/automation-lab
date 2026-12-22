@@ -2342,7 +2342,7 @@ const translations = {
   "World map →": ["Карта світів →","Карта миров →"],
   " · Preparation": [" · Приготування"," · Подготовка"],
   "▶  Run": ["▶  Запустити","▶  Запустить"],
-  "QA Evolution · Game Lab": ["QA Evolution · Ігрова лабораторія","QA Evolution · Игровая лаборатория"],
+  "Automation Lab": ["Automation Lab","Automation Lab"],
   "World map": ["Карта світів","Карта миров"],
   "Map view": ["Вигляд карти","Вид карты"],
   "✧ Universe": ["✧ Всесвіт","✧ Вселенная"],
@@ -2398,6 +2398,5 @@ const translations = {
   "How does your solution work or where did you get stuck?": ["Як працює розв’язок або де виникло питання?","Как работает решение или где возник вопрос?"],
   "Explanation or question": ["Пояснення або питання","Объяснение или вопрос"],
   "With automatic reports on, your note and SOS will be sent to the captain. Otherwise share your report via the log.": ["Якщо автоматичні звіти ввімкнено, нотатку й SOS буде надіслано капітану. Інакше передай звіт через журнал.","При включённом автосохранении заметка и SOS отправятся капитану. Иначе передай отчёт через журнал."],
-  "Game Lab": ["Ігрова лабораторія","Игровая лаборатория"],
   "Progress is saved in this browser": ["Прогрес зберігається в цьому браузері","Прогресс сохраняется в этом браузере"]
 };

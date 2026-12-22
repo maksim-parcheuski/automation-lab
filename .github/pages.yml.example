@@ -1,4 +1,4 @@
-name: QA Evolution Pages
+name: Automation Lab Pages
 on:
   push:
     branches: [main]

@@ -1,6 +1,6 @@
-# QA Evolution
+# Automation Lab
 
-QA Evolution is a space-themed mentoring game for QA engineers learning test automation. Learners pilot ships, solve JavaScript challenges and practice Git and Playwright in simulations. Captains review progress, assign expeditions and respond to requests for help.
+Automation Lab is a space-themed mentoring game for QA engineers learning test automation. Learners pilot ships, solve JavaScript challenges and practice Git and Playwright in simulations. Captains review progress, assign expeditions and respond to requests for help.
 
 ## Getting started
 
@@ -180,13 +180,13 @@ Once per calendar month (UTC), the captain can launch **Null Voyager**. Learners
 
 ### GitHub Pages
 
-Site: <https://maksim-parcheuski.github.io/qa-evolution/>. In **Settings → Pages → Source**, select **Deploy from a branch → main → / (root)**. Run `node --test course.test.cjs` before `git push`. Branch deployment publishes automatically without running tests. Files in the root are public; keep reports and secrets out of the repository.
+Site: <https://maksim-parcheuski.github.io/automation-lab/>. In **Settings → Pages → Source**, select **Deploy from a branch → main → / (root)**. Run `node --test course.test.cjs` before `git push`. Branch deployment publishes automatically without running tests. Files in the root are public; keep reports and secrets out of the repository.
 
 To use GitHub Actions instead, move the [example workflow](./.github/pages.yml.example) to `.github/workflows/pages.yml` with `workflow` permission and select **GitHub Actions** in Pages settings. For cloud use, choose a dedicated trusted origin: applications on different paths of the same origin share `localStorage`.
 
 ### Supabase and GitHub OAuth
 
-The main site uses the QA Evolution Supabase project. Opening the app over `file:` always uses local mode. For your own deployment, replace the public configuration in [cloud.js](./cloud.js) or leave both values empty to disable cloud features and SDK loading.
+The main site uses the existing Supabase project. Opening the app over `file:` always uses local mode. For your own deployment, replace the public configuration in [cloud.js](./cloud.js) or leave both values empty to disable cloud features and SDK loading.
 
 For a new project, run the following scripts **once, in order** in the Supabase SQL Editor. On an existing project, apply only missing migrations before deploying the matching client.
 
