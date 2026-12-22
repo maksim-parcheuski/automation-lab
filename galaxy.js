@@ -136,13 +136,18 @@ function suggestedRoute(saved,last,plan) {
   }
 }
 
-function renderResume() {
-  const button = $("resume");
+function resumeTarget() {
   const last = resumeLesson();
   let saved;
   try { saved = pilotStorage.getItem(routeKey); }
   catch (error) { storageError(error); }
   const route = suggestedRoute(saved,last,reply);
+  return {last,route};
+}
+
+function renderResume() {
+  const button = $("resume");
+  const {last,route} = resumeTarget();
   button.hidden = !route && !last;
   if (route) {
     const [title,,ids] = route;

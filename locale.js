@@ -58,6 +58,7 @@ function languageView() {
   if (!$("profile").hidden) return {panel:"profile"};
   if (!$("hangar").hidden) return {panel:"hangar"};
   if (!$("bridge").hidden) return {panel:"bridge",captain:captainMode,reviewing,
+    section:$("logSections").querySelector('[aria-pressed="true"]')?.getAttribute("aria-controls"),
     lesson:$("review").querySelector("select")?.value};
   if (!$("course").hidden) return {panel:"course",track:$("tracks").querySelector('[aria-pressed="true"]').dataset.track};
   if (!$("play").hidden) return {panel:"play",id:current,route:learningRoutes.findIndex(([, ,ids])=>ids===activeRoute?.ids),
@@ -76,7 +77,7 @@ function restoreLanguageView() {
   for (const [id,draft] of view.drafts ?? []) reviewDrafts.set(id,draft);
   if (view.panel==="bridge" && journal) {
     if (view.reviewing && crew[view.reviewing]) reviewing = view.reviewing;
-    openBridge(view.captain);
+    openBridge(view.captain,view.section);
     if (view.captain && crew[reviewing] && byId.has(view.lesson)) showReview(reviewing,view.lesson,false);
   }
   if (view.panel==="course" && [...$("tracks").children].some(b=>b.dataset.track===view.track)) showCourse(view.track);

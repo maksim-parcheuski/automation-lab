@@ -240,7 +240,7 @@ async function fetchReview(automatic=false) {
   if (automatic && reply && row.packet.updated<=reply.updated) return;
   acceptReply(row.packet);
   if (automatic) {
-    if (!$("bridge").hidden && !captainMode) announce(tr("New feedback from your captain. Open the expedition below."));
+    if (!$("bridge").hidden && !captainMode) announce(`✦ ${tr("New reply")} · ${tr("Captain’s feedback")}`);
   }
   return tr("Feedback received.");
 }
@@ -256,12 +256,12 @@ function initSync() {
     }
     invitation = sessionStorage.getItem(invitationKey);
     $("invitePrompt").hidden = !invitation;
-    $("invitePrompt").onclick = () => openBridge(false);
+    $("invitePrompt").onclick = () => openBridge(false,"logAccount");
     const resume = sessionStorage.getItem(returnKey);
     sessionStorage.removeItem(returnKey);
     connectCloud().then(ready=>{
       if (!ready) return;
-      if ((invitation || resume) && !$("map").hidden) openBridge(!invitation && resume==="captain");
+      if ((invitation || resume) && !$("map").hidden) openBridge(!invitation && resume==="captain","logAccount");
       else if (!$("bridge").hidden) renderCloud();
       scheduleUpload();
       if (!$("map").hidden) pollCrew();
@@ -458,6 +458,7 @@ function languageAccessPanel(uid) {
 function renderCloud() {
   const el = $("cloud");
   $("teamStation").hidden = !cloudUser || !captainMode;
+  $("teamSignIn").hidden = !!cloudUser;
   $("myTeams").hidden = !cloudUser || captainMode;
   $("teamDeck").replaceChildren();
   $("myTeams").replaceChildren();

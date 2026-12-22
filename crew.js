@@ -113,10 +113,7 @@ function updateOrders() {
   const count = assignedMissions(reply).filter(id=>!done(id)).length;
   const checks = Object.keys(reply?.entries ?? {}).filter(id=>reply.entries[id].request && needsCheck(id)).length;
   $("orders").hidden = !reply;
-  $("orders").onclick = () => {
-    openBridge(false);
-    $("inbox").scrollIntoView({block:"start"});
-  };
+  $("orders").onclick = () => openBridge(false,"logFeedback");
   const labels = [];
   if (unreadReview()) labels.push(`✦ ${tr("New reply")}`);
   if (checks) labels.push(`${tr("Knowledge check")}: ${checks}`);
@@ -158,15 +155,99 @@ function showMissionReview() {
     }));
   }
 }
+function pilotNext(plan,target) {
+  const assigned = assignedMissions(plan);
+  const route = nextRouteMission(assigned) ? [tr("Captain’s assignments"),"",assigned] : target.route;
+  if (route) return {id:nextRouteMission(route[2]),route};
+  if (target.last) return {id:target.last};
+  const school = schoolRoutes.find(([, ,ids])=>nextRouteMission(ids));
+  return school && {id:nextRouteMission(school[2]),route:school};
+}
+
+function pilotSignals(log,plan) {
+  return Object.entries(log.entries).filter(([,item])=>item.sos)
+    .map(([id,item])=>({id,item,answered:answeredSOS(item,plan?.entries[id])}))
+    .sort((a,b)=>Number(b.answered)-Number(a.answered) || (b.item.sosAt ?? b.item.last)-(a.item.sosAt ?? a.item.last));
+}
+
+function recentComments(packet,previous) {
+  const comments = Object.keys(packet.entries).filter(id=>packet.entries[id].comment.trim());
+  const changed = comments.filter(id=>previous?.entries[id]?.comment!==packet.entries[id].comment);
+  const earlier = Array.isArray(previous?.commentOrder) ? previous.commentOrder : [];
+  return [...new Set([...changed,...earlier.filter(id=>comments.includes(id)),...comments])];
+}
+
+function showLogOverview() {
+  const root = $("logOverview");
+  const next = pilotNext(reply,resumeTarget());
+  const hero = node("section");
+  hero.className = "logNext";
+  hero.append(node("small",tr("Next mission")));
+  if (next) {
+    const {id,route} = next;
+    const start = action(`${tr("Continue")} →`,()=>route ? launchRoute(route[0],route[2],id) : openGame(id));
+    start.className = "primaryCrew";
+    hero.append(node("h2",byId.get(id).title),node("span",route ?
+      `${route[0]} · ${worldAt(id).title} · ${route[2].filter(done).length}/${route[2].length}` : worldAt(id).title),start);
+  } else hero.append(node("h2",tr("Guided course complete")),action(tr("Course"),()=>showCourse()));
+
+  const feedback = node("section");
+  const unread = unreadReview();
+  feedback.append(node("h2",tr("Captain’s feedback")));
+  if (unread) feedback.append(node("b",`✦ ${tr("New reply")} · ${when(reply.updated)}`));
+  else feedback.append(node("p",tr("No new replies.")));
+  const reviews = Object.entries(reply?.entries ?? {});
+  const checks = reviews.filter(([id,r])=>r.request && needsCheck(id));
+  if (checks.length) feedback.append(node("b",`${tr("Knowledge check")}: ${checks.length}`));
+  const comments = reply ? recentComments(reply,reply) : [];
+  for (const id of comments.slice(0,2)) {
+    feedback.append(node("strong",byId.get(id).title),node("p",reply.entries[id].comment));
+  }
+  feedback.append(action(tr("View feedback"),()=>selectLogSection("logFeedback")));
+
+  const signals = node("section");
+  const active = pilotSignals(journal,reply);
+  signals.append(node("h2",`${tr("Active SOS")} · ${active.length}`));
+  if (!active.length) signals.append(node("p",tr("No open requests. Use SOS in a mission to ask for help.")));
+  for (const {id,item,answered} of active) {
+    const row = node("div");
+    row.append(node("small",answered ? tr("SOS · Answer received") : when(item.sosAt ?? item.last)),
+      action(byId.get(id).title,()=>{
+        openGame(reachableMission(id));
+        if (current===id) $("askCaptain").click();
+      }));
+    if (item.note) row.append(node("p",item.note));
+    signals.append(row);
+  }
+  root.replaceChildren(hero,feedback,signals);
+}
+
+function selectLogSection(section) {
+  const buttons = [...$("logSections").children];
+  if (!buttons.some(button=>button.getAttribute("aria-controls")===section)) section = "logOverview";
+  for (const button of buttons) {
+    const id = button.getAttribute("aria-controls");
+    button.setAttribute("aria-pressed",section===id);
+    $(id).hidden = section!==id;
+  }
+  $("cloud").hidden = section!=="logAccount";
+  if (section==="logOverview") showLogOverview();
+  if (section==="logFeedback") showInbox();
+  if (section==="myStats") stats($("myStats"),journal);
+}
+
 function showInbox() {
   const el = $("inbox");
   el.replaceChildren();
-  el.hidden = captainMode || !reply;
-  if (!reply) return;
+  if (!reply) {
+    el.append(node("p",tr("No active assignments or comments.")),action(tr("Sharing with your captain"),()=>selectLogSection("logAccount")));
+    return;
+  }
   el.append(node("h2",tr("Captain’s feedback")));
   if (unreadReview()) el.append(action(tr("Mark as read"),()=>{
     try {
       localStorage.setItem(profileKey(`qa-evolution:read:${reply.pilot}`),String(reply.updated));
+      announce("");
       updateOrders();
       showInbox();
     } catch (error) { storageError(error); }
@@ -639,23 +720,27 @@ function acceptReply(packet) {
   checkPacket(packet,"reply");
   if (packet.pilot!==journal.pilot) throw new Error(tr("This reply belongs to another pilot."));
   requireNewer(packet,reply);
-  pilotStorage.setItem(replyKey,JSON.stringify(packet));
-  reply = packet;
+  const local = {...packet,commentOrder:recentComments(packet,reply)};
+  pilotStorage.setItem(replyKey,JSON.stringify(local));
+  reply = local;
   if (!$("play").hidden) {
     showMissionReview();
     showCheckNotice();
   }
-  showInbox();
   updateOrders();
   if (!$("map").hidden && !$("itinerary").hidden) showItinerary();
-  if (!captainMode) stats($("myStats"),journal);
+  if (!captainMode && !$("bridge").hidden) {
+    if (!$("logOverview").hidden) showLogOverview();
+    if (!$("logFeedback").hidden) showInbox();
+    if (!$("myStats").hidden) stats($("myStats"),journal);
+  }
 }
-function openBridge(captain) {
+function openBridge(captain,section="logOverview") {
   captainMode = captain;
   $("bridge").classList.toggle("commandDeck",captain);
   $("instruments").hidden = $("crewTelemetry").hidden = !captain;
   $("pilot").hidden = captain;
-  $("inbox").hidden = captain || !reply;
+  $("cloud").hidden = !captain;
   $("captain").hidden = !captain;
   $("bridgeTitle").textContent = captain ? tr("Captain’s dashboard") : tr("Flight log");
   showPanel("bridge",captain ? "captainLink" : "journalLink");
@@ -666,8 +751,7 @@ function openBridge(captain) {
   }
   else {
     $("alias").value = journal.name;
-    showInbox();
-    stats($("myStats"),journal);
+    selectLogSection(section);
   }
   renderCloud();
 }
@@ -680,6 +764,8 @@ function initCrew() {
     return;
   }
   $("journalLink").onclick = () => openBridge(false);
+  $("teamSignIn").onclick = ()=>selectLogSection("logAccount");
+  for (const button of $("logSections").children) button.onclick = ()=>selectLogSection(button.getAttribute("aria-controls"));
   $("captainLink").onclick = () => openBridge(true);
   $("alias").oninput = () => { journal.name = $("alias").value.trim();saveJournal(); };
   for (const button of $("stations").children) button.onclick = ()=>selectStation(button.getAttribute("aria-controls"));

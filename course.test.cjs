@@ -821,6 +821,25 @@ test("assigning a route retains earlier reviews and does not edit a saved packet
   assert.ok(!plan.entries.route);
 });
 
+test("pilot overview resolves assignment preparation before resuming a personal course",()=>{
+  const {pilotNext,coreRoute}=vm.runInContext("({pilotNext,coreRoute})",context);
+  const target={route:coreRoute};
+  const plan={entries:{formula:{assigned:true}}};
+  assert.equal(pilotNext(plan,target).id,"color");
+  assert.equal(pilotNext(null,target).id,"memory-trace");
+  assert.equal(pilotNext(null,{last:"step"}).id,"step");
+});
+
+test("flight log keeps changed comments first and distinguishes reopened SOS",()=>{
+  const {recentComments,pilotSignals}=vm.runInContext("({recentComments,pilotSignals})",context);
+  const previous={entries:{step:{comment:"old"},route:{comment:"before"}}};
+  const packet={entries:{step:{comment:"old",answeredSOS:1},route:{comment:"after",answeredSOS:2},loop:{comment:""}}};
+  packet.commentOrder=recentComments(packet,previous);
+  assert.deepEqual([...recentComments(packet,packet)],["route","step"]);
+  const log={entries:{step:{sos:true,sosAt:3},route:{sos:true,sosAt:2},loop:{sos:false}}};
+  assert.deepEqual(Array.from(pilotSignals(log,packet),r=>[r.id,r.answered]),[["route",true],["step",false]]);
+});
+
 test("resume starts with JS Foundations and preserves existing routes and assignments",()=>{
   const suggested = vm.runInContext("suggestedRoute",context);
   const before = [...course.cleared];

@@ -172,7 +172,7 @@ function startLog(game) {
     if (log.open) renderSOS();
   };
   $("shareSOS").onclick = () => {
-    openBridge(false);
+    openBridge(false,"logAccount");
     announce(location.protocol==="file:" ? tr("Local mode. Progress stays on this device.")
       : tr("Sign in and send the report using your captain’s ID."));
   };

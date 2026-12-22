@@ -171,16 +171,29 @@
       <p id="notice" role="status"></p>
       <p id="profileStatus" role="status"></p>
       <button id="retryProfile" hidden>Retry</button>
-      <div id="inbox" hidden></div>
+      <div id="pilot">
+        <div id="logSections" role="group" aria-label="Flight log">
+          <button aria-controls="logOverview">Overview</button>
+          <button aria-controls="logFeedback">Captain’s feedback</button>
+          <button aria-controls="myStats">History</button>
+          <button aria-controls="logTeams">My teams</button>
+          <button aria-controls="logAccount">Account</button>
+        </div>
+        <div id="logOverview"></div>
+        <div id="logFeedback" hidden><div id="inbox"></div></div>
+        <div id="myStats" hidden></div>
+        <div id="logTeams" hidden>
+          <button id="teamSignIn">Sign in to view your teams</button>
+          <div id="myTeams" hidden></div>
+        </div>
+        <div id="logAccount" hidden>
+          <div class="console">
+            <label>Call sign <input id="alias" maxlength="40" placeholder="Astronaut"></label>
+          </div>
+        </div>
+      </div>
       <div id="cloud"></div>
       <div id="crewNews" hidden role="status"></div>
-      <div id="pilot">
-        <div id="myTeams" hidden></div>
-        <div class="console">
-          <label>Call sign <input id="alias" maxlength="40" placeholder="Astronaut"></label>
-        </div>
-        <div id="myStats"></div>
-      </div>
       <div id="captain" hidden>
         <div id="stations" role="group" aria-label="Command deck">
           <button aria-controls="crewDeck"><span aria-hidden="true">◈</span> <span>Crew</span></button>

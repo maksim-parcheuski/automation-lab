@@ -140,7 +140,7 @@ The command deck shows crew size, completed missions and unanswered SOS requests
 
 ### Mentoring
 
-1. **Learner:** Choose a call sign in **Flight log**. Use **SOS · Ask for help** in a mission, describe the problem and send the report to your captain. **Close SOS** keeps the note. **Load saved solution** opens a previous passing solution without running it or replacing an edited draft without confirmation.
+1. **Learner:** Open **Flight log → Overview** for the next mission (captain assignments first), feedback and open personal SOS requests. **Captain’s feedback** contains all comments, assignments and requested checks. **History** lists attempts, notes and saved solutions. Use **Account** for your call sign, sign-in and report sharing. Use **SOS · Ask for help** in a mission, describe the problem and send the report to your captain. **Close SOS** keeps the note. **Load saved solution** opens a previous passing solution without running it or replacing an edited draft without confirmation.
 2. **Captain:** Choose a learner and mission in **Captain’s dashboard**. Add a mission or use **Assign entire route** to add unfinished, unassigned missions. Drafts survive switching learners and panels but not a normal reload. Save before switching accounts. Use **Understood** and **Confirmed** after discussion. To remove a review, clear the assignment and comment, select **Pending review** and save.
 3. **Captain:** Choose **Save and send to learner**. Feedback follows the pilot ID, not the call sign.
 
