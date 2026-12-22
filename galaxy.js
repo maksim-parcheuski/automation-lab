@@ -47,7 +47,7 @@ function renderHangar() {
     $("ship").innerHTML = $("shipPreview").innerHTML = art;
     [...models.children].forEach((button,i)=>button.setAttribute("aria-pressed",hull===hulls[i]));
     [...rack.children].forEach((button,i)=>button.setAttribute("aria-pressed",paint===i));
-    $("hangar").querySelector("summary").textContent = `${tr("Hangar")} · ${hull[1]} «${name}»`;
+    $("dockTitle").textContent = `${tr("Hangar")} · ${hull[1]} «${name}»`;
   }
   function save(key,value) {
     equip();
@@ -109,7 +109,7 @@ function sendSignal() {
   const choices = pool.length>1 ? pool.filter(id=>id!==selectedMission) : pool;
   targetMission(choices[Math.floor(Math.random()*choices.length)],true);
   tone(784);
-  $("launch").focus();
+  $("launch").focus({preventScroll:true});
 }
 
 const routesQA = [
@@ -119,16 +119,20 @@ const routesQA = [
   ...worlds.filter(w=>["git","browser"].includes(w.track)).map(w=>[w.title,w.description,w.ids])
 ];
 
+// Personal courses are not necessarily team expeditions with server-side payouts.
+const coreRoute = schoolRoutes[0];
+const learningRoutes = [...routesQA,...schoolRoutes];
 let activeRoute;
 const routeKey = profileKey("qa-evolution:route");
 
 function suggestedRoute(saved,last,plan) {
   const assigned = assignedMissions(plan);
   if (saved==="assigned" && nextRouteMission(assigned)) return [tr("Captain’s assignments"),"",assigned];
-  const route = routesQA.find(([, ,ids])=>ids[0]===saved);
+  const route = learningRoutes.find(([, ,ids])=>ids[0]===saved);
   if (route && nextRouteMission(route[2])) return route;
+  if (schoolRoutes.includes(route)) return schoolRoutes.find(([, ,ids])=>nextRouteMission(ids));
   if (!last && !cleared.size) {
-    return assigned.length ? [tr("Captain’s assignments"),"",assigned] : routesQA[0];
+    return assigned.length ? [tr("Captain’s assignments"),"",assigned] : coreRoute;
   }
 }
 
@@ -144,7 +148,9 @@ function renderResume() {
     const [title,,ids] = route;
     const next = nextRouteMission(ids);
     const count = ids.filter(done).length;
-    button.textContent = `${count || last ? tr("Continue") : tr("Start")} · ${title} (${count}/${ids.length}) · ${byId.get(next).name} →`;
+    button.textContent = count || last
+      ? `${tr("Continue")} · ${title} (${count}/${ids.length}) · ${byId.get(next).name} →`
+      : `${tr("Start")} · ${title} →`;
     button.onclick = ()=>launchRoute(title,ids,next);
   } else if (last) {
     button.textContent = `${tr("Continue")} · ${worldAt(last).title} / ${byId.get(last).name} →`;
@@ -153,6 +159,10 @@ function renderResume() {
 }
 
 function launchRoute(title,ids,id,project) {
+  if (!project && schoolRoutes.some(route=>route[2]===ids) && !ids.includes(id)) {
+    const stage = schoolRoutes.find(route=>route[2].includes(id));
+    if (stage) [title,,ids] = stage;
+  }
   activeRoute = {title,ids,replay:ids.every(done),project};
   openGame(id);
 }
@@ -164,7 +174,7 @@ function showItinerary() {
   const el = $("itinerary");
   el.replaceChildren();
   const assigned = assignedMissions(reply);
-  const routes = [...routesQA];
+  const routes = [...schoolRoutes,...routesQA];
   if (assigned.length) routes.unshift([tr("Captain’s assignments"),tr("For a closed mission, we'll get training first."),assigned]);
   for (const [title,description,ids] of routes) {
     const row = node("section");
@@ -294,10 +304,7 @@ function chartGalaxy() {
     planet.onclick = () => {
       inspect();
       if (!required) flyTo(next);
-      else {
-        $("launch").focus();
-        $("telemetry").scrollIntoView({block:"nearest"});
-      }
+      else $("launch").focus({preventScroll:true});
     };
     planets.append(planet);
   });
@@ -367,8 +374,8 @@ function drawSpace() {
     return `<path d="M${from.x},${from.y} C${mid},${from.y+42} ${mid},${y-42} ${x},${y}"/>`;
   }).join("");
   const origin = pointOf(dock);
-  $("ship").style.left = `${origin.x-33}px`;
-  $("ship").style.top = `${origin.y-32}px`;
+  $("ship").style.left = `${Math.max(28,origin.x-33)}px`;
+  $("ship").style.top = `${Math.max(36,origin.y-32)}px`;
 }
 
 function flyTo(id) {
@@ -384,7 +391,6 @@ function flyTo(id) {
   $("brief").textContent = tr("Let's land…");
   $("launch").textContent = tr("Skip →");
   $("launch").onclick = () => flight?.finish();
-  $("planets").children[worlds.indexOf(worldAt(id))].scrollIntoView({block:"nearest"});
   tone(392);
   const trail = document.createElementNS("http://www.w3.org/2000/svg","path");
   trail.id = "trail";

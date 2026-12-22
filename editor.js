@@ -206,16 +206,17 @@ function studio(game) {
     saveDraft();
     openGame(game.id);
   };
-  const rows = game.tests.map(([arg,expected]) => {
-    const row = document.createElement("div");
+  const caseLabel = game.caseLabel ?? ((arg,expected)=>`${game.fn}(${JSON.stringify(arg)}) → ${JSON.stringify(expected)}`);
+  const resultLabel = game.resultLabel ?? describeValue;
+  const rows = game.tests.map(([arg,expected])=>node("div",caseLabel(arg,expected)));
+  if (game.extraCase) rows.push(node("div"));
+  for (const row of rows) {
     row.className = "case";
-    const output = document.createElement("span");
-    row.append(`${game.fn}(${JSON.stringify(arg)}) → ${JSON.stringify(expected)}`,output);
     scene.append(row);
-    return output;
-  });
+  }
   function clearResults() {
-    rows.forEach(row => row.textContent = "");
+    for (const row of rows) row.querySelector("span")?.remove();
+    if (game.extraCase) rows.at(-1).textContent = tr("One new input on every run");
     $("trace").textContent = tr("A challenge → expectation");
     $("feedback").textContent = "";
   }
@@ -231,14 +232,18 @@ function studio(game) {
     if (restore) restore.disabled = true;
     $("trace").textContent = tr("Checking…");
     try {
-      const results = await execute(input.value,game,run.signal);
+      const tests = game.extraCase ? [...game.tests,game.extraCase()] : game.tests;
+      const results = await execute(game.wrap ? game.wrap(input.value) : input.value,{...game,tests},run.signal);
       if (run.signal.aborted) return;
-      const checks = game.tests.map(([,expected],i) => {
+      if (game.extraCase) rows.at(-1).textContent = caseLabel(...tests.at(-1));
+      const checks = tests.map(([,expected],i) => {
         const result = results[i];
         const ok = !Object.hasOwn(result,"error") && matchesExpected(result.value,expected);
-        rows[i].className = ok ? "success" : "miss";
-        rows[i].textContent = ok ? "✓" : result.error !== undefined ?
-          `✗ ${result.error.slice(0,160)}` : `✗ ${tr("Got it")}: ${describeValue(result.value).slice(0,100)}`;
+        const output = node("span");
+        output.className = ok ? "success" : "miss";
+        output.textContent = ok ? "✓" : result.error !== undefined ?
+          `✗ ${result.error.slice(0,160)}` : `✗ ${tr("Got it")}: ${String(resultLabel(result.value)).slice(0,100)}`;
+        rows[i].append(output);
         return ok;
       });
       $("trace").textContent = `${tr("Completed")} ${checks.filter(Boolean).length} ${tr("of")} ${checks.length}`;

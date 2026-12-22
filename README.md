@@ -10,9 +10,69 @@ Open [index.html](./index.html) in a modern browser to play locally. No build or
 node --test course.test.cjs
 ```
 
-Use **Start · First flight** on the map for a guided introduction. **Continue** remembers the next unfinished mission across worlds for guided routes and personal assignments. To keep a team mission linked to its project, resume it from the team card or orbit.
+Use **Start · JS Foundations** on the map for the guided JavaScript course. A personal assignment takes priority for a new pilot. **Continue** remembers the next unfinished mission across worlds for guided routes and personal assignments. To keep a team mission linked to its project, resume it from the team card or orbit.
 
-Choose **Route** to explore other sequences. **Review AI code** takes you to **Bug radar**, where you find the smallest set of inputs that distinguishes every broken implementation from the reference. Compare the results with your predictions and explain to your captain which defects your tests might still miss.
+Use the navigation bar to switch between **Map** (worlds and routes), **Course** (JavaScript, Git, Playwright and Bug radar), **Progress** (skills and achievements), **Hangar** (ship and wallet), **Flight log** (personal feedback and teams) and **Captain** (mentoring dashboard).
+
+On the map, choose **Route** to explore other sequences. **Review AI code** takes you to **Bug radar**, where you find the smallest set of inputs that distinguishes every broken implementation from the reference. Compare the results with your predictions and explain to your captain which defects your tests might still miss.
+
+## JS Core learning path
+
+The goal is to prepare QA engineers to reason about JavaScript before automating tests. The [JavaScript language tutorial](https://javascript.info/js) is the topic reference. The course uses original QA scenarios rather than treating article completion as evidence of mastery.
+
+**Available now:** open **Course → JavaScript Core**. The next planet appears first. Expand any of the four stages to see its progress, prerequisites and individual missions. The guided path contains 104 missions across 25 planets. Each planet ends with a 3/3 checkpoint. Completing a stage offers the next one immediately, including after a reload.
+
+#### 1. JS Foundations · 38 missions
+
+1. **Memory → Value types:** trace assignments, swap parcel IDs and convert form fields to numbers.
+2. **Arithmetic → Comparisons → Boolean logic:** calculate discounts, probe boundaries, test flag combinations and distinguish a missing price from zero.
+3. **Decisions → Loops → Functions:** prioritize overlapping refund rules, count retries, skip quarantined parcels and write reusable helpers with local state.
+4. **Checkout:** design tests for two shipping regressions and implement `checkout(amount, vip)`. Negative amounts return `null`. VIPs pay 85% of the subtotal, rounded to the nearest cent (half up). Shipping costs $10 below $100 after rounding and is free otherwise. Compare VIP orders of $117.64 and $117.65, then explain the difference in the flight log.
+
+Early tasks supply the function wrapper; later tasks require complete functions. The sandbox runs visible examples and a generated case, except where all eight boolean combinations are already covered. The checkout project generates inputs near the standard and VIP shipping thresholds.
+
+Open **Step through** in any Foundations mission to compare inputs, step forward or backward through a worked example and inspect changed values (Δ). These are teaching models, not a debugger for arbitrary code. The same controls illustrate shared references in Order records and microtasks versus timers in Promise queue. Reading a walkthrough does not count as requesting a hint.
+
+Each Foundations walkthrough includes **Independent practice**. Write a solution from scratch in a separate sandboxed scratchpad. One example is shown before execution; the first failing case is revealed afterward. Cases are hidden in the UI, not secret on the client. These optional drills do not change scores, overwrite mission drafts or save scratchpad code.
+
+#### 2. Working with data · 15 missions
+
+Copy nested records without mutating fixtures, clean numeric text, transform arrays and reconcile paid line items. Deduplicate timestamped events with sets and compare instants across time zones. The receipt project accepts syntactically valid JSON and checks shape, safe integers and the computed total. Malformed JSON is covered in stage 3.
+
+#### 3. Advanced JavaScript · 15 missions
+
+Build independent counters with closures, trace prototypes and `this`, implement a page class and distinguish syntax errors from bad data. Predict microtask order, preserve partial results with promises and implement a bounded asynchronous retry. The harness checks both the final status and the number of calls.
+
+#### 4. Automation engineering · 36 missions
+
+Read Node.js package scripts and module imports, practice Git, review TypeScript narrowing and implement runtime guards in JavaScript. Check HTTP status, response data and body reads separately. Practice Playwright locators, waits and assertions. Finally, write a regression suite that accepts two correct shipping implementations and catches five faulty ones, then decide whether to ship, review or block a release.
+
+Git and Playwright reuse the original practice tracks, so previous completions count. Their independent entry points remain available. Tool commands, TypeScript snippets, API responses and CI runs are instructional simulations, not live infrastructure or a TypeScript compiler. Learner JavaScript runs in the isolated worker. The 94-topic reference index, optional specialist exercises, saved stars and captain assignments remain available. Personal stages do not change the server's rewarded expedition catalog.
+
+### Adaptive practice and spaced review
+
+**Progress** recommends up to three guided-course topics. A failed review takes priority, then unfinished work with mistakes or hints, first passes with hints and other earlier mistakes. A successful review clears that planet's recommendation. For completed Foundations exercises the recommendation opens the independent scratchpad.
+
+The first successful attempt records whether the learner opened **Hint** before passing. Replays do not change this label. Progress counts only known first passes, not historical completions with missing evidence. This is not a measure of outside assistance. The label is included in shared personal reports; private review scores and dates are not.
+
+Completing a guided planet schedules a three-question review. **Map** shows a reminder when reviews are due. **Progress** lists upcoming dates. Gaps of 1, 2, 4 and 7 days give days 1, 3, 7 and 14 when answered on time. A late answer starts the next gap from submission; a score below 3/3 restarts the cycle after 24 hours. Legacy stars without a known completion date are excluded. Review attempts never replace captain assessments or issue stars.
+
+### Education roadmap (priority)
+
+1. **Cohort validation:** observe learners completing the four projects and refine explanations where progress stalls.
+2. **Automation engineering:** move from simulations to a separate team repository with a TypeScript compiler, a local API, a real Playwright suite and CI.
+3. **Mastery and mentoring:** validate practice recommendations with learners and extend captain analytics beyond first-pass hint usage.
+
+### Gameplay backlog (deferred)
+
+The features documented under the captain, fleet, wallet and orbit sections below already exist. The following extensions are plans, not release commitments. Resume them after the core learning path is validated with a cohort.
+
+- **Economy:** review QC earnings and prices using cohort data, add cosmetic unlocks for demonstrated skills and keep payouts idempotent across projects. Credits must never bypass exercises or assessments.
+- **Multiplayer:** introduce paired debugging, rotating reviewer roles and team incidents with individual submissions. Keep participation optional and private notes outside shared channels.
+- **Ships and exploration:** expand hulls, modular visual upgrades, planet environments and optional discovery missions tied to concepts already introduced.
+- **Events and cooperation:** add seasonal investigations, shared station projects and cooperative challenges where each pilot contributes a test case or explains a defect. Reward collaboration rather than speed or repeated guessing.
+
+## Local verification
 
 For the optional database integration tests, install PGlite and an IndexedDB test implementation outside the repository. These tests run all six migrations in memory without contacting Supabase or using account credentials:
 
@@ -30,7 +90,7 @@ npm install --prefix "$load_tools" embedded-postgres@17.12.0-beta.19
 NODE_PATH="$load_tools/node_modules" QA_LOAD_TESTS=1 node --test course.test.cjs
 ```
 
-The workload uses 500 synthetic learners with progress in all 161 missions, 20 concurrent learner connections, two captain connections and 200 heartbeats. It reports throughput and p95 latency, checks project messages and signals, and races two expedition confirmations and two purchases. Both database suites simulate Supabase authentication. Local database timings exclude HTTP, OAuth, Realtime and hosting overhead.
+The workload uses 500 synthetic learners with progress in all missions, 20 concurrent learner connections, two captain connections and 200 heartbeats. It reports throughput and p95 latency, checks project messages and signals, and races two expedition confirmations and two purchases. Both database suites simulate Supabase authentication. Local database timings exclude HTTP, OAuth, Realtime and hosting overhead.
 
 ## Private profiles and recovery
 

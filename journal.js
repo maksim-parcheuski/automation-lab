@@ -21,6 +21,8 @@ function checkPacket(data,type) {
     if (!byId.has(id) || !isRecord(item)) throw new Error(tr("Unknown mission in file."));
     const ok = type==="report"
       ? validCount(item.runs) && validCount(item.hints) && validTime(item.last) && validTime(item.passed) &&
+        (item.firstHinted===undefined || (item.passed && typeof item.firstHinted==="boolean")) &&
+        (item.revision===undefined || (item.passed && validRevision(item.revision))) &&
         typeof item.sos==="boolean" && (item.sosAt===undefined || validTime(item.sosAt)) && validText(item.note,1200) &&
         (item.check===undefined || validCheck(item.check)) &&
         (item.code===undefined || validText(item.code,20000))
@@ -50,6 +52,7 @@ function reportFor(log,includeCode) {
   const entries = {};
   for (const [id,{runs,hints,last,passed,note,sos,sosAt,code}] of Object.entries(log.entries)) {
     entries[id] = {runs,hints,last,passed,note,sos};
+    if (log.entries[id].firstHinted!==undefined) entries[id].firstHinted = log.entries[id].firstHinted;
     if (log.entries[id].check) entries[id].check = {...log.entries[id].check};
     if (sos && sosAt) entries[id].sosAt = sosAt;
     if (includeCode && code!==undefined) entries[id].code = code;
@@ -111,7 +114,10 @@ function recordActivity(edit) {
 function recordWin() {
   wonThisVisit = true;
   recordActivity(entry=>{
-    entry.passed ||= Date.now();
+    if (!entry.passed) {
+      entry.firstHinted = entry.hints>0 || $("lessonHint").open;
+      entry.passed = Date.now();
+    }
     const code = controls.querySelector("textarea")?.value;
     if (code!==undefined) {
       delete entry.code;
@@ -166,8 +172,6 @@ function startLog(game) {
     if (log.open) renderSOS();
   };
   $("shareSOS").onclick = () => {
-    $("play").hidden = true;
-    cancelRun();
     openBridge(false);
     announce(location.protocol==="file:" ? tr("Local mode. Progress stays on this device.")
       : tr("Sign in and send the report using your captain’s ID."));

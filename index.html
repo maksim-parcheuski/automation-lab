@@ -26,6 +26,12 @@
   <script defer src="git-lab.js"></script>
   <script defer src="browser-lab.js"></script>
   <script defer src="radar.js"></script>
+  <script defer src="foundation-planets.js"></script>
+  <script defer src="data-planets.js"></script>
+  <script defer src="advanced-planets.js"></script>
+  <script defer src="automation-planets.js"></script>
+  <script defer src="js-core.js"></script>
+  <script defer src="walkthroughs.js"></script>
   <script defer src="curriculum.js"></script>
   <script defer src="robot.js"></script>
   <script defer src="experiments.js"></script>
@@ -39,13 +45,18 @@
   <script defer src="hangar.js"></script>
   <script defer src="operations.js"></script>
   <script defer src="checks.js"></script>
+  <script defer src="revision.js"></script>
   <script defer src="lab.js"></script>
   </template>
 </head>
 <body hidden>
   <header>
     <strong><span class="mark" aria-hidden="true">»</span> QA Evolution</strong>
-    <div class="sessionTools"><span id="score"></span><button id="sound" aria-pressed="false">Sound: off</button></div>
+    <div class="sessionTools"><span id="score"></span>
+      <button id="sound" aria-pressed="false" aria-label="Sound: off" title="Sound: off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="mute" d="m16 10 5 5m0-5-5 5"/><path class="waves" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>
+      </button>
+    </div>
     <div class="languageTools">
       <label class="languagePicker">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -59,6 +70,14 @@
     </div>
   </header>
   <main>
+    <div id="flightDeck" role="navigation" aria-label="Main navigation">
+      <button id="home" aria-controls="map"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-32 12 12)"/></svg>Map</button>
+      <button id="courseLink" aria-controls="course"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Course</button>
+      <button id="progressLink" aria-controls="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m8 10V4m8 16v-7"/></svg>Progress</button>
+      <button id="dockLink" aria-controls="hangar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V8l9-5 9 5v12M7 20V10h10v10M7 14h10m-10 4h10"/></svg>Hangar</button>
+      <button id="journalLink" aria-controls="bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="3"/><path d="M3 8h4m-4 8h4m4-8h5m-5 4h4"/></svg>Flight log</button>
+      <button id="captainLink" aria-controls="bridge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 13l4-4 4 4"/></svg>Captain</button>
+    </div>
     <div id="profileConflict" role="alert" hidden>
       <p>Two devices have different changes.</p>
       <button id="keepCloud">Use cloud version</button>
@@ -75,13 +94,13 @@
             <button id="routeView" aria-pressed="false">↗ Route</button>
         </div>
       </div>
-      <div class="crewLinks">
-        <button id="dockLink" aria-controls="hangar">Hangar</button>
-        <button id="orbitLink" hidden>Team orbit</button>
-        <button id="journalLink">Flight log</button>
-        <button id="captainLink">Captain’s dashboard</button>
+      <div class="mapActions">
+        <button id="resume" hidden></button>
+        <button id="reviewDue" hidden></button>
         <button id="orders" hidden></button>
         <button id="invitePrompt" hidden>✦ Accept the invitation</button>
+        <button id="orbitLink" hidden>Team orbit</button>
+        <button id="signal" aria-label="✦ A signal from space" title="✦ A signal from space"><span aria-hidden="true">✦</span> <span>A signal from space</span></button>
       </div>
       <section id="operations" hidden aria-labelledby="orbitName">
         <div class="crewToolbar">
@@ -97,28 +116,23 @@
           <section><h2>Team channel</h2><ol id="teamFeed"></ol></section>
         </div>
       </section>
-      <div class="mapActions">
-        <button id="resume" hidden></button>
-        <button id="signal">✦ A signal from space</button>
-        <button id="courseLink">Curriculum</button>
-        <button id="gitLink">Git</button>
-        <button id="browserLink">Browser and Playwright</button>
-        <a href="#profile">Skills and achievements ↓</a>
-      </div>
       <div id="galaxy">
-        <canvas id="stardust" aria-hidden="true"></canvas>
-        <svg id="routes" aria-hidden="true"></svg>
-        <div id="planets"></div>
-        <div id="ship" aria-hidden="true"></div>
         <div id="telemetry">
           <div role="status"><b id="destination"></b><span id="brief"></span></div>
           <button id="launch"></button>
         </div>
+        <div class="starfield">
+          <canvas id="stardust" aria-hidden="true"></canvas>
+          <svg id="routes" aria-hidden="true"></svg>
+          <div id="planets"></div>
+          <div id="ship" aria-hidden="true"></div>
+        </div>
       </div>
       <div id="worlds" hidden></div>
       <div id="itinerary" hidden></div>
-      <details id="hangar">
-        <summary>Hangar · Customize rocket</summary>
+    </section>
+    <section id="hangar" hidden aria-labelledby="dockTitle">
+        <h1 id="dockTitle" tabindex="-1">Hangar</h1>
         <div id="dryDock">
           <div id="shipPreview" aria-hidden="true"></div>
           <div id="outfitter">
@@ -132,15 +146,16 @@
         <div id="hulls" role="group" aria-labelledby="hullTitle"></div>
         <p id="paintTitle">Choose a color. Complete missions to unlock more colors without spending stars.</p>
         <div id="paints" role="group" aria-labelledby="paintTitle"></div>
-      </details>
-      <div class="profile" id="profile">
+    </section>
+    <section id="profile" hidden aria-labelledby="progressTitle">
+      <h1 id="progressTitle" tabindex="-1">Progress</h1>
+      <section id="revisionPlan" hidden></section>
+      <div class="profile">
         <section><h2>Skills</h2><p>Tasks completed on each topic</p><div id="skills"></div></section>
         <section><h2>Achievements <span id="earned"></span></h2><div id="badges"></div></section>
       </div>
     </section>
     <section id="bridge" hidden aria-labelledby="bridgeTitle">
-      <button id="bridgeBack">← World map</button>
-      <button id="switchRole"></button>
       <div class="bridgeWindow">
         <div id="instruments" hidden>
           <div id="radar" aria-hidden="true"></div>
@@ -207,7 +222,6 @@
       </div>
     </section>
     <section id="course" hidden aria-labelledby="courseTitle">
-      <button id="home">← World map</button>
       <h1 id="courseTitle" tabindex="-1">Curriculum</h1>
       <div class="mapActions" id="tracks">
         <button data-track="js">JavaScript Core</button>
@@ -215,6 +229,7 @@
         <button data-track="browser">Browser and Playwright</button>
         <button data-track="radar">Bug radar</button>
       </div>
+      <div id="corePlan"></div>
       <p id="coverage"></p>
       <div id="trackLessons"></div>
       <div class="filters">
@@ -226,7 +241,7 @@
           <option value="">All topics</option><option>Incomplete</option><option>Completed</option>
         </select>
         <select id="format" aria-label="Format of the task">
-          <option value="">All formats</option><option>Experiment</option><option>Code</option><option>Prediction</option><option>Review</option>
+          <option value="">All formats</option><option>Experiment</option><option>Code</option><option>Prediction</option><option>Review</option><option>Test design</option>
         </select>
       </div>
       <div id="sections"></div>
@@ -249,6 +264,7 @@
         <div id="missionReview" role="status" hidden></div>
         <div id="checkNotice" role="status" hidden></div>
         <p id="intro"></p>
+        <details id="walkthrough" hidden></details>
         <div id="controls"></div>
         <div id="feedback" role="status"></div>
         <div class="actions">

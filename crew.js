@@ -93,6 +93,7 @@ function stats(el,report) {
     row.append(node("summary",`${item.sos ? "SOS · " : ""}${item.passed ? "★" : "○"} ${lessonName(id)}${score}`),
       node("p",`${tr("Runs")}: ${item.runs} · ${tr("Hints")}: ${item.hints} · ${when(item.last)}`));
     if (item.note) row.append(node("p",item.note));
+    if (item.firstHinted!==undefined) row.append(node("p",firstPassLabel(item)));
     if (item.check) row.append(node("p",checkSummary(item.check)));
     if (item.code!==undefined) row.append(node("pre",item.code));
     if (captainMode) row.append(action(tr("Review mission"),()=>showReview(report.pilot,id)));
@@ -502,6 +503,7 @@ function showReview(pilot,lesson,scroll=true) {
       node("p",game.win));
     notes.append(prompt);
     if (item) notes.append(node("small",`${item.sos ? "SOS · " : ""}${item.passed ? tr("★ Completed") : tr("Not passed")} · ${tr("Runs")}: ${item.runs} · ${tr("Hints")}: ${item.hints}`));
+    if (item?.firstHinted!==undefined) notes.append(node("p",firstPassLabel(item)));
     if (item?.code!==undefined) notes.append(node("pre",item.code));
     status.value = item?.passed ? review?.status ?? "pending" : "pending";
     status.disabled = !item?.passed;
@@ -649,18 +651,14 @@ function acceptReply(packet) {
   if (!captainMode) stats($("myStats"),journal);
 }
 function openBridge(captain) {
-  stopFlight();
   captainMode = captain;
   $("bridge").classList.toggle("commandDeck",captain);
   $("instruments").hidden = $("crewTelemetry").hidden = !captain;
-  $("map").hidden = true;
-  $("bridge").hidden = false;
   $("pilot").hidden = captain;
   $("inbox").hidden = captain || !reply;
   $("captain").hidden = !captain;
-  $("switchRole").textContent = captain ? tr("Flight log") : tr("Captain’s dashboard");
   $("bridgeTitle").textContent = captain ? tr("Captain’s dashboard") : tr("Flight log");
-  $("bridgeTitle").focus();
+  showPanel("bridge",captain ? "captainLink" : "journalLink");
   announce("");
   if (captain) {
     selectStation("crewDeck");
@@ -683,8 +681,6 @@ function initCrew() {
   }
   $("journalLink").onclick = () => openBridge(false);
   $("captainLink").onclick = () => openBridge(true);
-  $("switchRole").onclick = () => openBridge(!captainMode);
-  $("bridgeBack").onclick = showMap;
   $("alias").oninput = () => { journal.name = $("alias").value.trim();saveJournal(); };
   for (const button of $("stations").children) button.onclick = ()=>selectStation(button.getAttribute("aria-controls"));
   $("crewSearch").oninput = $("onlySOS").onchange = ()=>{

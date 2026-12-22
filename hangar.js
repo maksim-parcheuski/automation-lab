@@ -10,12 +10,9 @@ let walletRevision = 0;
 
 function initHangar() {
   $("dockLink").onclick = ()=>{
-    $("hangar").open = true;
-    $("hangar").querySelector("summary").focus();
-    $("hangar").scrollIntoView({block:"start"});
-  };
-  $("hangar").ontoggle = ()=>{
-    if ($("hangar").open && cloudUser) updateWallet();
+    showPanel("hangar","dockLink");
+    renderHangar();
+    if (cloudUser) updateWallet();
   };
   resetWallet();
 }
@@ -29,7 +26,6 @@ function fitShip(parts) {
 function resetWallet() {
   walletRevision++;
   fitShip([]);
-  $("dockLink").textContent = tr("Hangar");
   $("ledger").hidden = true;
   $("transactions").replaceChildren();
   $("modules").replaceChildren();
@@ -51,7 +47,6 @@ async function updateWallet(operation="read",sku=null) {
     const {balance,prices,equipped,history} = await checked(cloudClient.rpc("qa_wallet",{operation,sku}));
     if (!currentWallet()) return;
     fitShip(equipped);
-    $("dockLink").textContent = `${tr("Hangar")} · ${balance} QC`;
     const confirmed = history.filter(tx=>tx.kind==="mission").length;
     status.textContent = `${balance} QC · ${pilotRank(confirmed)} · ${tr("Confirmed")}: ${confirmed}${equipped.includes("nova") ? ` · ✦ ${tr("Nova crest")}` : ""}`;
     const next = pilotRanks.find(([minimum])=>minimum>confirmed);

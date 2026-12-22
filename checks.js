@@ -59,7 +59,10 @@ function wrongChoice() {
 
 function checkQuestions(id,a,b) {
   const output = tr("What number is returned?");
+  const exam = worldAt(id).exam;
+  if (exam) return exam(a,b).map(([code,value,why])=>[output,code,value,why]);
   const js = (code,value)=>[output,code,value];
+  const flag = (expression,value,why)=>[tr("Enter 1 for true or 0 for false."),`return Number(${expression});`,Number(value),why];
   const moves = tr("Which cell does the robot reach?");
   const boundary = tr("Which integer makes the two results differ?");
   const snapshot = tr("What value of x is in the commit?");
@@ -70,6 +73,51 @@ function checkQuestions(id,a,b) {
     [boundary,`x > ${b}\nx >= ${b}`,b,tr("Only at the threshold does one rule say yes and the other no.")]
   ];
   switch (worldAt(id).ids[0]) {
+    case "memory-trace": return [
+      [output,`let x = ${a};\nconst saved = x;\nx = ${b};\nreturn saved;`,a,tr("The backup keeps the first number.")],
+      [output,`let x = ${b};\nx = ${a};\nconst saved = x;\nreturn saved;`,a,tr("The backup was made after reassignment.")],
+      [output,`let x = ${a};\nlet y = ${b};\nx = y;\ny = x;\nreturn y;`,b,tr("The first assignment already replaced x.")]
+    ];
+    case "types-trace": return [
+      [output,`return Number("${a}") + ${b};`,a+b,tr("Convert the text before adding the fee.")],
+      [output,`return Number("${a}" + ${b});`,Number(`${a}${b}`),tr("The text is joined before conversion.")],
+      [output,`const raw = "0${b}";\nreturn Number(raw);`,b,tr("Leading zeros do not change the number.")]
+    ];
+    case "math-trace": return [
+      [output,`return ${a} + ${b} * 2;`,a+b*2,tr("Multiply before adding.")],
+      [output,`return (${a} + ${b}) * 2;`,(a+b)*2,tr("Add inside the parentheses first.")],
+      [output,`return ${a} % ${b};`,a%b,tr("Count what remains after making full groups.")]
+    ];
+    case "compare-equal": return [
+      flag(`"${a}" === ${b%2 ? a : `"${a}"`}`,b%2===0,tr("The quotation marks matter to ===.")),
+      flag(`"${a}" < "${b}"`,String(a)<String(b),tr("Compare the strings one character at a time.")),
+      flag(`Number("${a}") >= ${a+b%3}`,b%3===0,tr("The threshold itself counts because the rule includes equality."))
+    ];
+    case "logic-both": return [
+      flag(`${a} >= 20 && !(${b} === 5)`,a>=20 && b!==5,tr("Both conditions must hold.")),
+      flag(`(${a} < 25 || ${b} === 4) && ${b} < 6`,(a<25 || b===4) && b<6,tr("Evaluate the parentheses first.")),
+      flag(`${a} < 30 || true && false`,a<30,tr("Evaluate && before ||."))
+    ];
+    case "branch-order": return [
+      [output,`if (${a} >= 30) return ${b};\nif (${a} >= 15) return 5;\nreturn 0;`,a>=30 ? b : a>=15 ? 5 : 0,tr("Stop at the first matching branch.")],
+      [output,`return ${a} > ${a} ? ${a} : ${b};`,b,tr("A strict comparison excludes equality.")],
+      [output,`let x = 0;\nswitch (1) {\n  case 1: x = ${b};\n  case 2: x = ${a}; break;\n}\nreturn x;`,a,tr("Follow the assignments until break.")]
+    ];
+    case "loop-retry": return [
+      [output,`let n = 1;\nfor (let i = 0; i < ${b}; i++) n++;\nreturn n;`,1+b,tr("Count the initial call too.")],
+      [output,`let n = ${a};\nwhile (n > ${b}) n = n - 1;\nreturn n;`,b,tr("Stop when the condition becomes false.")],
+      [output,`let n = 0;\nfor (let i = 1; i <= ${b}; i++) {\n  if (i === 2) continue;\n  n++;\n}\nreturn n;`,b-1,tr("One iteration skips the increment.")]
+    ];
+    case "fn-call": return [
+      [output,`function f(x) {\n  if (x > 0) return x;\n  return 0;\n}\nreturn f(${a});`,a,tr("return ends the call.")],
+      [output,`const f = function(x = ${a}) { return x; };\nreturn f(0) + f();`,a,tr("Only one call omits the argument.")],
+      [output,`const f = x => x + 1;\nreturn f(f(${b}));`,b+2,tr("The inner call runs first.")]
+    ];
+    case "checkout-round": return [
+      [output,`return Math.round(${a} * 85 / 100);`,Math.round(a*85/100),tr("Round the subtotal in cents.")],
+      [output,`const cents = 10000 - ${b};\nreturn cents < 10000 ? cents + 1000 : cents;`,11000-b,tr("Shipping applies below 10000 cents.")],
+      [output,`const cents = ${a} * 100;\nreturn cents * 85 / 100;`,a*85,tr("The VIP pays 85 cents per dollar.")]
+    ];
     case "step": return [
       [moves,`${a} → → ← →`,a+2,`${a} + 1 + 1 − 1 + 1 = ${a+2}`],
       [moves,`${a}  (${b} × →)  ←`,a+b-1,`${a} + ${b} − 1 = ${a+b-1}`],
@@ -159,7 +207,7 @@ function gradeCheck(previous,request,score) {
   return {...c,attempts:c.attempts+1,first:c.attempts ? c.first : score,last:score,passed:score===3,request};
 }
 
-function openCheck(id,onPass) {
+function openCheck(id,onPass,revision=false) {
   const dialog = $("checkpoint");
   const request = reply?.entries[id]?.request ?? 0;
   let a = 10+Math.floor(Math.random()*40);
@@ -167,9 +215,9 @@ function openCheck(id,onPass) {
   function draw() {
     const questions = shuffled(checkQuestions(id,a,b));
     const form = node("form");
-    const title = node("h2",`${tr("Knowledge check")} · ${worldAt(id).title}`);
+    const title = node("h2",`${revision ? tr("Spaced review") : tr("Knowledge check")} · ${worldAt(id).title}`);
     title.id = "checkTitle";
-    form.append(title,node("p",tr("Enter three numbers. Submit once. A mistake means a new set of questions.")));
+    form.append(title,node("p",revision ? tr("Enter three numbers. Score 3/3 to advance the review cycle.") : tr("Enter three numbers. Submit once. A mistake means a new set of questions.")));
     const inputs = questions.map(([prompt,code],i)=>{
       const label = node("label",`${i+1}. ${prompt}`);
       const input = node("input");
@@ -193,27 +241,38 @@ function openCheck(id,onPass) {
       if (submit.disabled) return;
       submit.disabled = true;
       const score = questions.filter((q,i)=>Number(inputs[i].value)===q[2]).length;
-      if ((reply?.entries[id]?.request ?? 0)!==request) {
+      if (!revision && (reply?.entries[id]?.request ?? 0)!==request) {
         form.replaceChildren(node("p",tr("The captain changed this check. Close it and reopen the mission.")));
         close.focus();
         return;
       }
       const item = journal.entries[id] ??= newEntry();
-      const previous = item.check;
-      item.check = gradeCheck(previous,request,score);
-      item.last = Date.now();
+      const previous = {...item};
+      if (revision) {
+        const grade = gradeRevision(item,score,Date.now());
+        if (!grade) {
+          form.replaceChildren(node("p",tr("This review is not due.")));
+          close.focus();
+          return;
+        }
+        item.revision = grade;
+      } else {
+        item.check = gradeCheck(item.check,request,score);
+        item.last = Date.now();
+      }
       if (!saveJournal()) {
-        item.check = previous;
+        journal.entries[id] = previous;
         submit.disabled = false;
         form.append(node("p",$("notice").textContent));
         return;
       }
-      if (!$("play").hidden) showCheckNotice();
+      if (revision) onPass();
+      else if (!$("play").hidden) showCheckNotice();
       else {
         showInbox();
         stats($("myStats"),journal);
       }
-      if (score===3) {
+      if (!revision && score===3) {
         dialog.close();
         onPass();
         return;
@@ -224,6 +283,12 @@ function openCheck(id,onPass) {
         const correct = Number(input.value)===expected;
         input.after(node("b",correct ? "✓" : `✗ ${tr("Expected")}: ${expected}`));
         if (!correct && explanation) input.parentElement.append(node("small",explanation));
+      }
+      if (revision) {
+        const due = reviewDate(item);
+        submit.replaceWith(node("p",`${score}/3 · ${due===null ? tr("Review cycle complete") : `${tr("Next review")}: ${reviewTime(due)}`}`));
+        close.focus();
+        return;
       }
       const retry = action(`${score}/3 · ${tr("Retry with new questions")}`,()=>{
         a = 10+(a-10+1+Math.floor(Math.random()*39))%40;

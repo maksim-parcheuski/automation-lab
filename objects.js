@@ -192,7 +192,7 @@ function objects(game) {
       display({...left,name:"A"},{...right,name:tr("B")});
       const field = nested ? "collar.color" : "fur";
       code.textContent = `const b = ${methods[method]};` + (painted ? `\nb.${field} = "gold";` : "");
-      $("trace").textContent = `${nested ? tr("Collars") : tr("Facilities")}: a → #1 · b → #${shared ? 1 : 2}`;
+      $("trace").textContent = `${nested ? tr("Collars") : tr("Objects")}: a → #1 · b → #${shared ? 1 : 2}`;
     }
     function copy(i) {
       method = i;

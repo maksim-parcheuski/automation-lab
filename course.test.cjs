@@ -64,8 +64,9 @@ test("orbit markers group pilots by world without including docked pilots or par
   const pilots = [{location:"step",name:"QA + Dev"},{location:""},{location:"step",name:"Nova"},{location:"color"}];
   const groups = groupPilots(pilots);
   assert.equal(groups.size,2);
-  assert.deepEqual([...groups.get(0)],[pilots[0],pilots[2]]);
-  assert.deepEqual([...groups.get(1)],[pilots[3]]);
+  const index = id=>course.worlds.findIndex(world=>world.ids.includes(id));
+  assert.deepEqual([...groups.get(index("step"))],[pilots[0],pilots[2]]);
+  assert.deepEqual([...groups.get(index("color"))],[pilots[3]]);
 });
 
 test("mistakes stay in the report without triggering an exam; checkpoints retain the first score",()=>{
@@ -820,12 +821,13 @@ test("assigning a route retains earlier reviews and does not edit a saved packet
   assert.ok(!plan.entries.route);
 });
 
-test("resume suggests a first flight, follows a saved route across worlds and respects reassignment",()=>{
+test("resume starts with JS Foundations and preserves existing routes and assignments",()=>{
   const suggested = vm.runInContext("suggestedRoute",context);
   const before = [...course.cleared];
   try {
     course.cleared.clear();
-    assert.equal(suggested(null,null,null),course.routesQA[0]);
+    assert.equal(suggested(null,null,null)[2][0],"memory-trace");
+    assert.equal(suggested(null,null,{entries:{step:{assigned:true}}})[2][0],"step");
     assert.equal(suggested(null,"git-start",null),undefined);
     for (const id of ["step","route","loop"]) course.cleared.add(id);
     assert.equal(course.nextRouteMission(suggested("step","repair",null)[2]),"color");
@@ -840,6 +842,253 @@ test("resume suggests a first flight, follows a saved route across worlds and re
   }
 });
 
+test("core progression gates checkout on the first project without locking existing practice",()=>{
+  const {cleared,prerequisite,nextRouteMission}=course;
+  const {coreIds,suggestedRoute}=vm.runInContext("({coreIds,suggestedRoute})",context);
+  try {
+    assert.equal(prerequisite("color"),null);
+    assert.equal(course.reachableMission("types-checkout"),"memory-trace");
+    for (const id of coreIds) {
+      assert.equal(nextRouteMission(coreIds),id);
+      assert.equal(prerequisite(id),null);
+      if (id==="memory-swap") assert.equal(prerequisite("types-trace"),id);
+      if (id==="types-trace") assert.equal(nextRouteMission(suggestedRoute(coreIds[0],null,null)[2]),id);
+      cleared.add(id);
+    }
+    assert.equal(nextRouteMission(coreIds),undefined);
+  } finally { cleared.clear(); }
+});
+
+test("spaced reviews respect due times, late submissions, resets and completed cycles",()=>{
+  const {reviewDate,gradeRevision}=vm.runInContext("({reviewDate,gradeRevision})",context);
+  const day=86400000, passed=1700000000000;
+  const entry={passed,check:{passed:true,request:42}};
+  assert.equal(reviewDate({passed:1}),null);
+  for (const offset of [1,3,7,14]) {
+    const due=passed+offset*day;
+    assert.equal(reviewDate(entry),due);
+    assert.equal(gradeRevision(entry,3,due-1),null);
+    entry.revision=gradeRevision(entry,3,due);
+  }
+  assert.equal(reviewDate(entry),null);
+  assert.equal(gradeRevision(entry,3,passed+30*day),null);
+  delete entry.revision;
+  entry.revision=gradeRevision(entry,3,passed+5*day);
+  assert.equal(reviewDate(entry),passed+7*day);
+  entry.revision=gradeRevision(entry,2,passed+7*day);
+  assert.equal(reviewDate(entry),passed+8*day);
+  assert.deepEqual(entry.check,{passed:true,request:42});
+});
+
+test("practice recommendations prioritize difficulty and retire a topic after recall",()=>{
+  const plan=vm.runInContext("revisionPlan",context);
+  const entries={
+    "memory-trace":{passed:1,hints:5},
+    "memory-swap":{passed:100,firstHinted:false,hints:1,revision:{score:1,level:0,at:200}},
+    "types-trace":{passed:150,firstHinted:true},
+    "types-predict":{passed:0,check:{mistakes:2}}
+  };
+  const result=plan(entries,90000000);
+  assert.deepEqual(Array.from(result.practice,r=>r.id),["memory-swap","types-predict"]);
+  assert.equal(result.due.length,1);
+  assert.equal(result.unaided,1);
+  assert.equal(result.hinted,1);
+  entries["memory-swap"].revision={score:3,level:1,at:90000000};
+  assert.deepEqual(Array.from(plan(entries,90000000).practice,r=>r.id),["types-predict"]);
+});
+
+test("personal reports include first-pass evidence but not private review history",()=>{
+  const log={...course.newPacket("report","12345678-1234-1234-1234-123456789012"),name:"Pilot"};
+  log.entries.step={...course.newEntry(),passed:20,firstHinted:false,revision:{at:100,level:1,score:3}};
+  course.checkPacket(log,"report");
+  for (const includeCode of [true,false]) {
+    const {step}=course.reportFor(log,includeCode).entries;
+    assert.equal(step.firstHinted,false);
+    assert.equal(step.revision,undefined);
+  }
+  log.entries.step.revision.level=5;
+  assert.throws(()=>course.checkPacket(log,"report"),/Incorrect recording/);
+  delete log.entries.step.revision;
+  log.entries.step.firstHinted="false";
+  assert.throws(()=>course.checkPacket(log,"report"),/Incorrect recording/);
+});
+
+test("school stages resume across boundaries and reuse independent Git and browser progress",()=>{
+  const {schoolRoutes,suggestedRoute}=vm.runInContext("({schoolRoutes,suggestedRoute})",context);
+  const {cleared,prerequisite,nextRouteMission}=course;
+  const before = [...cleared];
+  cleared.clear();
+  try {
+    assert.equal(course.reachableMission("release-project"),"memory-trace");
+    assert.equal(prerequisite("git-start"),null);
+    assert.equal(prerequisite("pw-scope"),null);
+    cleared.add("git-start");
+    cleared.add("pw-scope");
+    for (const [i,[,,ids]] of schoolRoutes.entries()) {
+      for (const id of ids) {
+        if (cleared.has(id)) continue;
+        assert.equal(nextRouteMission(ids),id);
+        assert.equal(prerequisite(id),null,id);
+        cleared.add(id);
+      }
+      assert.equal(suggestedRoute(ids[0],ids.at(-1),null),schoolRoutes[i+1]);
+    }
+  } finally {
+    cleared.clear();
+    for (const id of before) cleared.add(id);
+  }
+});
+
+test("walkthrough outcomes match the displayed programs, including microtasks before timers",async()=>{
+  const labs = vm.runInContext("walkthroughs",context);
+  for (const [id,lab] of Object.entries(labs)) {
+    assert.equal(vm.runInContext("worldAt",context)(id).ids[0],id);
+    for (const input of lab.cases) {
+      const {code,frames,result} = lab.build(input);
+      const timers = [];
+      const scope = vm.createContext({setTimeout:fn=>timers.push(fn)});
+      vm.runInContext(code,scope);
+      await Promise.resolve();
+      for (const fn of timers) fn();
+      assert.equal(frames.at(-1)[1][result],vm.runInContext(result,scope),`${id}: ${input}`);
+      for (const [line] of frames) assert.ok(code.split("\n")[line-1],id);
+    }
+  }
+  assert.deepEqual(Array.from(labs["loop-retry"].build(0).frames,f=>f[0]),[1,2,3]);
+  assert.equal(labs["logic-both"].build(false).frames.some(([line])=>line===4),false);
+  assert.equal(labs["logic-both"].build(true).frames.some(([line])=>line===4),true);
+});
+
+test("independent practice checks beyond the visible example on every foundation planet",()=>{
+  const solutions = {
+    "memory-trace":"const before=cash; cash+=refund;",
+    "types-trace":"const due=Number(price)+Number(tax)+2;",
+    "math-trace":"const loose=count%4;",
+    "compare-equal":"const allowed=Number(kg)<10;",
+    "logic-both":"const notify=(failed||late)&&!muted;",
+    "branch-order":"const fee=member?0:total>=60?3:8;",
+    "loop-retry":"let seconds=0;for(let i=1;i<=n;i++)seconds+=i;",
+    "fn-call":"function remaining(used){return Math.max(5-used,0);}",
+    "checkout-round":"function invoice(cents){const net=Math.round(cents*0.8);return net<400?net+100:net;}"
+  };
+  const {corePlanets,walkthroughs}=vm.runInContext("({corePlanets,walkthroughs})",context);
+  for (const planet of corePlanets) {
+    const id=planet.ids[0],game=walkthroughs[id].practice,source=solutions[id];
+    const solve=vm.runInNewContext(`${game.wrap?game.wrap(source):source}; ${game.fn}`);
+    assert.ok(game.tests.some(([,expected])=>!course.matchesExpected(game.tests[0][1],expected)),id);
+    for (const [input,expected] of game.tests) assert.ok(course.matchesExpected(solve(input),expected),id);
+  }
+});
+
+test("step-by-step memory displays agree with JavaScript at every assignment",()=>{
+  for (const {lines} of course.lessons.filter(game=>game.lines)) {
+    const scope = vm.createContext({});
+    for (const [line,key,value] of lines) {
+      vm.runInContext(line,scope);
+      assert.equal(vm.runInContext(key,scope),value,line);
+    }
+  }
+});
+
+test("core projects expose the original bugs and accept general fixes on fresh inputs",()=>{
+  for (const [id,fix] of [
+    ["memory-swap","const saved = left; left = right; right = saved;"],
+    ["types-checkout","const total = Number(price) + Number(shipping);"],
+    ["math-bill","const total = price * units * (100 - off) / 100 + fee;"],
+    ["compare-stock","const available = Number(left) >= Number(requested);"],
+    ["logic-access","const board = !blocked && (ticket || badge);"],
+    ["branch-refund","const refund = cancelled ? 80 : hours>=8 ? 40 : hours>=2 ? 10 : 0;"],
+    ["loop-count","const shipped = n - Math.floor(n/3);"],
+    ["fn-credit","function credit(points) {return Math.max(0,Math.floor(points/10));}"],
+    ["checkout-project",`function checkout(amount,vip) {
+      if (amount<0) return null;
+      const cents = Math.round(amount*100);
+      const net = vip ? Math.round(cents*85/100) : cents;
+      return (net + (net>=10000 ? 0 : 1000))/100;
+    }`]
+  ]) {
+    const game = course.byId.get(id);
+    const run = code=>vm.runInNewContext(`"use strict"; ${game.wrap ? game.wrap(code) : code}; ${game.fn}`);
+    const broken = run(game.starter), corrected = run(fix);
+    assert.ok(game.tests.some(([input,expected])=>!course.matchesExpected(broken(input),expected)),id);
+    for (const [input,expected] of game.extraCase ? [...game.tests,game.extraCase()] : game.tests) {
+      assert.equal(course.matchesExpected(corrected(input),expected),true,id);
+    }
+  }
+});
+
+test("stage projects catch the starter defect and accept independent solutions in the worker",async()=>{
+  const fixes = {
+    "record-edit":"function pack(o){const x=structuredClone(o); x.item.qty++; return x;}",
+    "field-parse":"function quantity(x){const n=Number(x);return typeof x==='string' && Number.isSafeInteger(n) && n>0 ? n : null;}",
+    "cart-sum":"function revenue(rows){return rows.filter(r=>r.paid).reduce((n,r)=>n+r.price*r.qty,0);}",
+    "event-count":"function arrivals({rows,cutoff}){return new Set(rows.filter(r=>Date.parse(r.at)>=Date.parse(cutoff)).map(r=>r.id)).size;}",
+    "receipt-project":`function audit(raw){
+      const r=JSON.parse(raw);
+      if(!Array.isArray(r?.items)||!r.items.length||!Number.isSafeInteger(r.total)) return false;
+      let total=0;
+      for(const row of r.items){
+        if(!Number.isSafeInteger(row?.qty)||row.qty<=0||!Number.isSafeInteger(row.cents)||row.cents<0) return false;
+        total+=row.qty*row.cents;
+      }
+      return total===r.total;
+    }`,
+    "state-project":"function make(start){return ()=>++start;}",
+    "fixture-project":"class Page {constructor(n){this.n=n;} click(){return ++this.n;}}",
+    "failure-project":`function triage(raw){
+      let data;
+      try {data=JSON.parse(raw);} catch(e){if(e instanceof SyntaxError)return "syntax"; throw e;}
+      return Number.isSafeInteger(data?.id)&&data.id>0?"ok":"shape";
+    }`,
+    "queue-project":"async function quotes(tasks){return Promise.all(tasks.map(t=>t.catch(()=>null)));}",
+    "retry-project":"async function load(send){let n=0,code;do {code=await send();n++;} while(code===503&&n<3);return code;}",
+    "runner-project":"function green(r){return r.exit===0&&r.passed>0&&r.failed===0;}",
+    "typed-project":"function isOrder(x){return Number.isSafeInteger(x?.id)&&x.id>0&&typeof x.paid==='boolean';}",
+    "http-project":`async function verify(r){
+      if(r.status!==201)return false;
+      try {return (await r.json())?.id===7;}catch(e){if(e instanceof SyntaxError)return false;throw e;}
+    }`,
+    "release-spec":"function suite(fee){return fee(99.99)===10 && fee(100)===0 && fee(100.01)===0;}",
+    "release-project":`function gate(rows){
+      if(!rows.length||rows.some(r=>r.at(-1)!=="pass"))return "block";
+      return rows.some(r=>r.includes("fail"))?"review":"ship";
+    }`
+  };
+  context.self = {postMessage(){}};
+  course.runChecks();
+  for (const [id,solution] of Object.entries(fixes)) {
+    const game = course.byId.get(id);
+    const cases = game.extraCase ? [...game.tests,game.extraCase()] : game.tests;
+    for (const code of [game.starter,solution]) {
+      let response;
+      await context.self.onmessage({
+        data:{fn:game.fn,source:game.wrap ? game.wrap(code) : code,immutable:game.immutable,
+          inputs:structuredClone(cases.map(([input])=>input)),messages:vm.runInContext("checkMessages()",context)},
+        ports:[{postMessage(data){response=data;}}]
+      });
+      assert.ok(response.results,`${id}: ${response.error}`);
+      const passed = cases.every(([,expected],i)=>course.matchesExpected(response.results[i].value,expected));
+      assert.equal(passed,code===solution,`${id}: ${JSON.stringify(response.results)}`);
+    }
+  }
+});
+
+test("retry assessment distinguishes a swallowed rejection from propagation",async()=>{
+  const game = course.byId.get("retry-project");
+  const source = game.wrap("async function load(send){try{return await send();}catch{return null;}}");
+  const run = vm.runInNewContext(`${source}; ${game.fn}`);
+  await assert.rejects(run([null]),/rejected promise/);
+});
+
+test("checkout regression tests isolate pre-discount shipping and excluded equality",()=>{
+  const game = course.byId.get("checkout-probe");
+  const below = game.inputs.indexOf(117.64), edge = game.inputs.indexOf(117.65);
+  assert.equal(game.expected(117.64),109.99);
+  assert.equal(game.expected(117.65),100);
+  assert.deepEqual([...course.scanVersions(game,[below])].map(Boolean),[false,true]);
+  assert.deepEqual([...course.scanVersions(game,[edge])].map(Boolean),[true,false]);
+});
+
 test("route navigation crosses worlds and starts with missing preparation",()=>{
   const {cleared,nextRouteMission} = course;
   try {
@@ -852,7 +1101,7 @@ test("route navigation crosses worlds and starts with missing preparation",()=>{
 });
 
 test("each radar puzzle needs exactly the advertised number of signals",()=>{
-  for (const game of course.radarCases) {
+  for (const game of course.lessons.filter(game=>game.bugs)) {
     let minimum = Infinity;
     for (let mask=1;mask<2**game.inputs.length;mask++) {
       const ids = game.inputs.map((_,i)=>i).filter(i=>mask & (1<<i));

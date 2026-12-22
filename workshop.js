@@ -9,6 +9,7 @@ function addWorkshop({title,description,icon,guide,example,badge,items,track}) {
 }
 
 function workshop(game) {
+  if (game.lines) return traceValues(game);
   if (game.fn) return studio(game);
   if (game.interact) return game.interact(game);
   const sample = document.createElement("pre");
@@ -27,7 +28,7 @@ function workshop(game) {
   let selected;
   for (const [index,text] of shuffled(game.options.entries())) {
     const button = document.createElement("button");
-    button.textContent = text;
+    button.textContent = String(text);
     button.setAttribute("aria-pressed",false);
     button.onclick = () => {
       selected = index;

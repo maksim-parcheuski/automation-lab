@@ -12,13 +12,15 @@ const engines = {
 };
 $("sound").onclick = () => {
   if (!window.AudioContext) {
-    $("sound").textContent = tr("No sound available");
+    $("sound").setAttribute("aria-label",$("sound").title = tr("No sound available"));
+    $("sound").disabled = true;
     return;
   }
   audio ??= new AudioContext();
   const enabled = $("sound").getAttribute("aria-pressed") !== "true";
   $("sound").setAttribute("aria-pressed", enabled);
-  $("sound").textContent = enabled ? tr("Sound: on") : tr("Sound: off");
+  $("sound").title = enabled ? tr("Sound: on") : tr("Sound: off");
+  $("sound").setAttribute("aria-label",$("sound").title);
   tone(520);
 };
 function tone(frequency) {
@@ -37,15 +39,29 @@ function updateScore() {
   $("score").textContent = `★ ${cleared.size}/${lessons.length}`;
 }
 
-function showMap() {
-  activeRoute = undefined;
+function showPanel(panel,link) {
+  stopFlight();
   cancelRun();
-  $("bridge").hidden = true;
+  practiceRun?.abort();
+  const leavingMission = !$("play").hidden && panel!=="play";
+  if (panel!=="play") {
+    activeRoute = undefined;
+    scene.replaceChildren();
+  }
+  for (const id of ["map","course","profile","hangar","bridge","play"]) $(id).hidden = id!==panel;
+  for (const button of $("flightDeck").children) {
+    if (button.id===link) button.setAttribute("aria-current","page");
+    else button.removeAttribute("aria-current");
+  }
+  if (leavingMission && panel!=="map") reportOrbitLocation();
+  if (panel!=="play") $(panel).querySelector("h1").focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+
+function showMap() {
+  showPanel("map","home");
+  showRevisionReminder();
   updateOrders();
-  $("course").hidden = true;
-  scene.replaceChildren();
-  $("play").hidden = true;
-  $("map").hidden = false;
   updateScore();
   const art = {robot:bot, sandbox:'<span class="paint"></span>', machine:'<span class="mystery">?</span>',
     studio:'<span class="studio">{ }</span>', station:'<span class="antenna">◉</span>'};
@@ -72,6 +88,11 @@ function showMap() {
   chartGalaxy();
   drawOrbitShips();
   reportOrbitLocation();
+}
+
+function showProgress() {
+  showPanel("profile","progressLink");
+  renderRevisionPlan();
   $("skills").replaceChildren();
   for (const [title,indices] of skills) {
     const row = document.createElement("details");
@@ -87,10 +108,6 @@ function showMap() {
   $("badges").innerHTML = badges.map(([i,icon,title,task]) =>
     `<div class="badge ${done(i) ? "won" : ""}"><b aria-hidden="true">${icon}</b>
     <div>${title}${done(i) ? tr(" · Got it") : ""}<small>${task}</small></div></div>`).join("");
-  if (current !== undefined || document.activeElement === $("home")) {
-    $("mapTitle").focus({preventScroll:true});
-    window.scrollTo(0,0);
-  }
 }
 
 function navigation() {
@@ -148,12 +165,19 @@ function win() {
       $("reflection").focus();
     }));
   }
-  document.querySelector(".task details").hidden = true;
+  $("lessonHint").hidden = true;
   const {ids} = worldAt(current);
   let next = ids[ids.indexOf(current)+1];
   if (activeRoute) {
     const route = activeRoute.ids;
     next = activeRoute.replay ? route[route.indexOf(current)+1] : nextRouteMission(route);
+  }
+  const stage = schoolRoutes.findIndex(([, ,ids])=>ids===activeRoute?.ids);
+  if (!next && stage>=0 && !activeRoute.replay && schoolRoutes[stage+1]) {
+    const [title,,ids] = schoolRoutes[stage+1];
+    go.textContent = `${tr("Next")} · ${title} →`;
+    go.onclick = ()=>launchRoute(title,ids,nextRouteMission(ids));
+    return;
   }
   go.textContent = activeRoute ? next ? `${tr("Next")} · ${byId.get(next).name} →` : tr("✓ Route complete →") :
     next ? tr("Next →") : tr("World map →");
@@ -161,21 +185,20 @@ function win() {
 }
 
 function openGame(index) {
-  stopFlight();
-  $("bridge").hidden = true;
-  cancelRun();
+  const fromMap = $("play").hidden;
+  showPanel("play","courseLink");
+  if (!activeRoute && !worldAt(index).track) {
+    const route = schoolRoutes.find(([, ,ids])=>ids.includes(index));
+    if (route) activeRoute = {title:route[0],ids:route[2],replay:route[2].every(done)};
+  }
   try {
     pilotStorage.setItem(lastKey,index);
     if (activeRoute && !activeRoute.project) {
-      const route = routesQA.find(([, ,ids])=>ids===activeRoute.ids);
+      const route = learningRoutes.find(([, ,ids])=>ids===activeRoute.ids);
       pilotStorage.setItem(routeKey,route ? route[2][0] : "assigned");
     } else pilotStorage.removeItem(routeKey);
   }
   catch (error) { storageError(error); }
-  const fromMap = $("play").hidden;
-  $("course").hidden = true;
-  $("map").hidden = true;
-  $("play").hidden = false;
   current = index;
   const game = byId.get(index);
   navigation();
@@ -190,12 +213,12 @@ function openGame(index) {
   $("level").textContent = `${world.ids.indexOf(index)+1} / ${world.ids.length}`;
   renderResources(index);
   if (fromMap) $("back").focus({preventScroll:true});
-  window.scrollTo(0,0);
   $("trace").textContent = $("feedback").textContent = $("feedback").className = "";
   scene.replaceChildren();
   scene.removeAttribute("aria-live");
   controls.replaceChildren();
-  const hint = document.querySelector(".task details");
+  renderWalkthrough(world);
+  const hint = $("lessonHint");
   hint.open = hint.hidden = false;
   $("reset").onclick = () => openGame(index);
   go.disabled = false;
@@ -210,15 +233,10 @@ $("back").onclick = showMap;
 $("signal").onclick = sendSignal;
 for (const view of ["space","list","route"]) $(view+"View").onclick = () => changeView(view);
 $("home").onclick = showMap;
-$("courseLink").onclick = () => showCourse();
+$("progressLink").onclick = showProgress;
+$("courseLink").onclick = () => showCourse($("tracks").querySelector('[aria-pressed="true"]')?.dataset.track);
 $("toCourse").onclick = () => showCourse(worldAt(current).track);
 for (const button of $("tracks").children) button.onclick = () => showCourse(button.dataset.track);
-for (const track of ["git","browser"]) {
-  $(track+"Link").onclick = () => {
-    const {ids} = worlds.find(w=>w.track===track);
-    flyTo(ids.find(id=>!done(id)) ?? ids[0]);
-  };
-}
 for (const filter of ["search","depth","status","format"]) $(filter).oninput = renderCourse;
 initCrew();
 initOperations();

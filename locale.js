@@ -55,10 +55,12 @@ async function updateLanguageAccess(user) {
 }
 
 function languageView() {
+  if (!$("profile").hidden) return {panel:"profile"};
+  if (!$("hangar").hidden) return {panel:"hangar"};
   if (!$("bridge").hidden) return {panel:"bridge",captain:captainMode,reviewing,
     lesson:$("review").querySelector("select")?.value};
   if (!$("course").hidden) return {panel:"course",track:$("tracks").querySelector('[aria-pressed="true"]').dataset.track};
-  if (!$("play").hidden) return {panel:"play",id:current,route:routesQA.findIndex(([, ,ids])=>ids===activeRoute?.ids),
+  if (!$("play").hidden) return {panel:"play",id:current,route:learningRoutes.findIndex(([, ,ids])=>ids===activeRoute?.ids),
     project:activeRoute?.project,contract:activeRoute?.project && activeRoute.ids.length===1 ? activeRoute.ids[0] : undefined,
     assigned:activeRoute?.title===tr("Captain’s assignments")};
   return {panel:"map"};
@@ -69,6 +71,8 @@ function restoreLanguageView() {
   if (!saved) return;
   sessionStorage.removeItem(profileKey(languageViewKey));
   const view = JSON.parse(saved);
+  if (view.panel==="profile") showProgress();
+  if (view.panel==="hangar") $("dockLink").click();
   for (const [id,draft] of view.drafts ?? []) reviewDrafts.set(id,draft);
   if (view.panel==="bridge" && journal) {
     if (view.reviewing && crew[view.reviewing]) reviewing = view.reviewing;
@@ -79,7 +83,7 @@ function restoreLanguageView() {
   if (view.panel==="play" && byId.has(view.id) && !prerequisite(view.id)) {
     if (view.project && view.project.learner!==profileAccount) return openGame(view.id);
     if (view.project && byId.has(view.contract)) return launchRoute(view.project.name,[view.contract],view.id,view.project);
-    const route = view.assigned && !view.project ? [tr("Captain’s assignments"),"",assignedMissions(reply)] : routesQA[view.route];
+    const route = view.assigned && !view.project ? [tr("Captain’s assignments"),"",assignedMissions(reply)] : learningRoutes[view.route];
     if (route?.[2].length) launchRoute(view.project?.name ?? route[0],route[2],view.id,view.project);
     else openGame(view.id);
   }

@@ -3,8 +3,8 @@
 // Article slug, original lesson label, suggested depth, available practice IDs.
 const curriculum = [
   [tr("Introduction"), [
-    ["intro",tr("Where does he work JavaScript")],
-    ["manuals-specifications",tr("How to read specifications and directories")],
+    ["intro",tr("Where JavaScript runs")],
+    ["manuals-specifications",tr("Specifications and reference guides")],
     ["code-editors",tr("Setting up the editor")],
     ["devtools",tr("Developer console")]
   ]],
@@ -15,7 +15,7 @@ const curriculum = [
     ["variables",tr("Variables · let and const"),0,["color","charge","rows"]],
     ["types",tr("Types of values · string, number, boolean"),0,["quotes","power","pair"]],
     ["alert-prompt-confirm",tr("Dialogues · alert, prompt, confirm"),1,["hello","dialogs"]],
-    ["type-conversions",tr("Typeization"),0,["quotes","convert"]],
+    ["type-conversions",tr("Type conversion"),0,["quotes","convert"]],
     ["operators",tr("Arithmetic and operators"),0,["charge","rows","formula","double"]],
     ["comparison",tr("Comparisons and strict equality"),0,["pair","threshold","switchLight"]],
     ["ifelse",tr("Choice of branch · if, else and ?:"),0,["sensor","final","powerUp"]],
@@ -23,9 +23,9 @@ const curriculum = [
     ["nullish-coalescing-operator",tr("Default value · ??"),0,["defaultPower","beacon"]],
     ["while-for",tr("Cycles · for and while"),0,["loop","repeat","final"]],
     ["switch",tr("Choice of option · switch"),0,["channels"]],
-    ["function-basics",tr("Challenges, parameters and return"),0,["step","dive","double"]],
-    ["function-expressions",tr("Functions as meanings"),0,["functionValue"]],
-    ["arrow-functions-basics",tr("Shooting functions"),0,["powerUp","echo"]],
+    ["function-basics",tr("Calls, parameters and return"),0,["step","dive","double"]],
+    ["function-expressions",tr("Functions as values"),0,["functionValue"]],
+    ["arrow-functions-basics",tr("Arrow functions"),0,["powerUp","echo"]],
     ["javascript-specials",tr("Repeating the basics of language"),0,["beacon"]]
   ]],
   [tr("Code quality"), [
@@ -34,25 +34,25 @@ const curriculum = [
     ["comments",tr("Useful comments")],
     ["ninja-code",tr("Readability and anti-patterns")],
     ["testing-mocha",tr("Auto-tests with Mocha")],
-    ["polyfills",tr("Compatibility, polyphiles and transpilation"),1]
+    ["polyfills",tr("Compatibility, polyfills and transpilation"),1]
   ]],
-  [tr("Facilities"), [
+  [tr("Objects"), [
     ["object",tr("Keys and properties of objects"),0,["paintPet","petKey"]],
     ["object-copy",tr("References and copying"),0,["twins","nested","rescue"]],
     ["garbage-collection",tr("Achievability and garbage collection"),1,["release"]],
     ["object-methods",tr("Methods and this"),0,["callPet","petMaker"]],
     ["constructor-new",tr("Constructors and new"),0,["petMaker"]],
-    ["optional-chaining",tr("Secure access · ?."),0,["collar"]],
+    ["optional-chaining",tr("Optional chaining · ?."),0,["collar"]],
     ["symbol",tr("Unique keys · Symbol"),1,["tags"]],
     ["object-toprimitive",tr("Transforming an object into a primitive"),2,["petScore"]]
   ]],
   [tr("Built-in types and collections"), [
     ["primitives-methods",tr("Primitive methods"),0,["cleanLabel","roundLabel"]],
     ["number",tr("Numbers and accuracy of calculations"),0,["roundLabel","validReading"]],
-    ["string",tr("Line processing"),0,["cleanLabel","prefix"]],
+    ["string",tr("String processing"),0,["cleanLabel","prefix"]],
     ["array",tr("Arrays and order of elements"),0,["beltIndex","beltQueue","echo"]],
     ["array-methods",tr("Array processing · filter, map, reduce"),0,["echo","beltFilter","beltMap","beltSum","beltSort","beltBatch"]],
-    ["iterable",tr("Removable objects"),1,["beltWalk"]],
+    ["iterable",tr("Iterables"),1,["beltWalk"]],
     ["map-set",tr("Collections Map and Set"),0,["beltSet","beltMapKeys"]],
     ["weakmap-weakset",tr("Weak collections WeakMap and WeakSet"),2,["weakKeys","weakSeen"]],
     ["keys-values-entries",tr("Object.keys, values and entries"),0,["beltStock"]],
@@ -62,18 +62,18 @@ const curriculum = [
   ]],
   [tr("Advanced functions"), [
     ["recursion",tr("Recursion and call stack"),1],
-    ["rest-parameters-spread",tr("Residual parameters and spread")],
-    ["closure",tr("Sight and closure")],
-    ["var",tr("Scope of action var"),1],
-    ["global-object",tr("Global facility"),1],
+    ["rest-parameters-spread",tr("Rest parameters and spread")],
+    ["closure",tr("Scope and closures")],
+    ["var",tr("The scope of var"),1],
+    ["global-object",tr("Global object"),1],
     ["function-object",tr("Functional properties and named expressions"),1],
-    ["new-function",tr("Builder Function"),2],
+    ["new-function",tr("Function constructor"),2],
     ["settimeout-setinterval",tr("Timers · setTimeout and setInterval"),0,["countdown"]],
     ["call-apply-decorators",tr("Decorators, call and apply"),1],
-    ["bind",tr("Context-linking · bind"),1],
+    ["bind",tr("Binding this · bind"),1],
     ["arrow-functions",tr("Context of arrow functions"),1]
   ]],
-  [tr("Set-up of properties"), [
+  [tr("Property configuration"), [
     ["property-descriptors",tr("Flags and descriptors"),1],
     ["property-accessors",tr("Getters and Setters"),1]
   ]],
@@ -84,30 +84,30 @@ const curriculum = [
     ["prototype-methods",tr("Prototype management and dictionaries"),2]
   ]],
   [tr("Classes"), [
-    ["class",tr("Making copies of the class")],
-    ["class-inheritance",tr("Succession and super")],
+    ["class",tr("Class instances")],
+    ["class-inheritance",tr("Inheritance and super")],
     ["static-properties-methods",tr("Static members"),1],
     ["private-protected-properties-methods",tr("Encapsulation and Private Fields"),1],
     ["extend-natives",tr("Expansion of built-in classes"),2],
     ["instanceof",tr("Verification instanceof"),1],
-    ["mixins",tr("Impurities · mixins"),2]
+    ["mixins",tr("Mixins"),2]
   ]],
-  [tr("Mistakes"), [
+  [tr("Error handling"), [
     ["try-catch",tr("Exceptions · try, catch, finally"),0,["landing"]],
-    ["custom-errors",tr("Own classes of errors"),1,["fault"]]
+    ["custom-errors",tr("Custom error classes"),1,["fault"]]
   ]],
-  [tr("asynchronicity"), [
+  [tr("Asynchronous JavaScript"), [
     ["callbacks",tr("Callbacks · callbacks"),0,["callback"]],
-    ["promise-basics",tr("Conditions Promise"),0,["settle"]],
-    ["promise-chaining",tr("Chains then"),0,["chain"]],
-    ["promise-error-handling",tr("Handling rejected promissions"),0,["recover","landing"]],
+    ["promise-basics",tr("Promise states"),0,["settle"]],
+    ["promise-chaining",tr("Promise chaining · then"),0,["chain"]],
+    ["promise-error-handling",tr("Handling rejected promises"),0,["recover","landing"]],
     ["promise-api",tr("Parallel operations · Promise API"),0,["parallel","allSignals"]],
     ["promisify",tr("Transition from callback to Promise"),1,["bridge"]],
-    ["microtask-queue",tr("The queue of microtasks"),1,["queue"]],
+    ["microtask-queue",tr("Microtask queue"),1,["queue"]],
     ["async-await",tr("Asynchronous functions · async/await"),0,["awaitSignal","landing","allSignals"]]
   ]],
   [tr("Generators and iterations"), [
-    ["generators",tr("Suspension of implementation · yield"),1],
+    ["generators",tr("Pausing execution · yield"),1],
     ["async-iterators-generators",tr("Asynchronous iterators and generators"),2]
   ]],
   [tr("Modules"), [
@@ -118,7 +118,7 @@ const curriculum = [
   [tr("Special topics"), [
     ["proxy",tr("Interception of operations · Proxy and Reflect"),2],
     ["eval",tr("Features eval"),2],
-    ["currying-partials",tr("Carnation and partial application"),2],
+    ["currying-partials",tr("Currying and partial application"),2],
     ["reference-type",tr("Reference type of specification"),2],
     ["bigint",tr("Integers BigInt"),1],
     ["unicode",tr("Unicode and the interior of the lines"),1],
@@ -128,7 +128,7 @@ const curriculum = [
 
 const topics = curriculum.flatMap(([section,items]) => items.map(([slug,title,depth=0,ids=[]]) =>
   ({section,slug,title,level:["Core","Advanced","Expert"][depth],
-    ids:[...ids,...lessons.filter(game=>game.topic===slug).map(game=>game.id)]})));
+    ids:[...lessons.filter(game=>game.topic===slug).map(game=>game.id),...ids]})));
 
 function lessonLink(id) {
   const link = document.createElement("button");
@@ -173,7 +173,7 @@ function renderResources(id) {
   mdn.href = `https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/${guide}`;
   mdn.target = "_blank";
   mdn.rel = "noopener noreferrer";
-  mdn.textContent = tr("Management MDN ↗");
+  mdn.textContent = tr("MDN guide ↗");
   $("resources").append(mdn);
   if (byId.get(id).reading) {
     const extra = document.createElement("a");
@@ -184,20 +184,67 @@ function renderResources(id) {
   }
 }
 
+function renderCorePlan() {
+  const panel = $("corePlan");
+  const expanded = new Set([...panel.querySelectorAll(":scope > details[open]")].map(el=>el.dataset.stage));
+  const next = schoolPlanets.find(planet=>!planet.ids.every(done));
+  panel.replaceChildren();
+  for (const [stageIndex,{planets}] of schoolStages.entries()) {
+    const [title,,ids] = schoolRoutes[stageIndex];
+    const overview = node("details");
+    overview.dataset.stage = ids[0];
+    overview.open = expanded.has(ids[0]);
+    const grid = node("div");
+    overview.append(node("summary",`${stageIndex+1}. ${title} · ${ids.filter(done).length}/${ids.length}`),grid);
+    for (const [index,planet] of planets.entries()) {
+      const card = stageCard(planet,index,title,ids);
+      if (planet===next) panel.prepend(card);
+      else grid.append(card);
+    }
+    panel.append(overview);
+  }
+}
+
+function stageCard(planet,index,title,ids) {
+  // Git and browser missions also have independent practice tracks.
+  const preparation = planet.track && ids.slice(0,ids.indexOf(planet.ids[0])).find(id=>!done(id));
+  function link(id) {
+    const button = lessonLink(id);
+    if (preparation) {
+      button.disabled = true;
+      button.title = `${tr("First")}: ${byId.get(preparation).title}`;
+    }
+    button.onclick = ()=>launchRoute(title,ids,id);
+    return button;
+  }
+  const card = node("section");
+  const count = planet.ids.filter(done).length;
+  const first = planet.ids.find(id=>!done(id)) ?? planet.ids[0];
+  const start = link(first);
+  start.textContent = start.disabled ? `${tr("First")}: ${worldAt(preparation || prerequisite(first)).title}` :
+    `${count===planet.ids.length ? tr("✓ Replay") : count ? tr("Continue") : tr("Start")} →`;
+  const steps = node("details");
+  steps.append(node("summary",`${tr("Practice")} · ${count}/${planet.ids.length}`));
+  for (const id of planet.ids) steps.append(link(id));
+  card.append(node("small",`${title} / ${String(index+1).padStart(2,"0")}`),node("h2",planet.title),
+    node("p",planet.description),start,steps);
+  return card;
+}
+
 function showCourse(track = "js") {
-  activeRoute = undefined;
-  stopFlight();
-  cancelRun();
-  scene.replaceChildren();
-  $("play").hidden = true;
-  reportOrbitLocation();
-  $("map").hidden = true;
-  $("course").hidden = false;
+  if ($("course").hidden) showPanel("course","courseLink");
   for (const button of $("tracks").children) button.setAttribute("aria-pressed",button.dataset.track===track);
   $("trackLessons").replaceChildren();
-  document.querySelector(".filters").hidden = $("sections").hidden = track !== "js";
-  $("courseTitle").focus();
-  if (track === "js") return renderCourse();
+  $("corePlan").hidden = document.querySelector(".filters").hidden = $("sections").hidden = track !== "js";
+  if (track === "js") {
+    renderCorePlan();
+    const expanded = new Set([...$("sections").querySelectorAll("details[open]")].map(group=>group.dataset.section));
+    renderCourse();
+    for (const group of $("sections").children) {
+      if (expanded.has(group.dataset.section)) group.open = true;
+    }
+    return;
+  }
   const world = worlds.find(w=>w.track===track);
   $("coverage").textContent = `${world.description} · ${world.ids.filter(done).length}/${world.ids.length}`;
   for (const id of world.ids) {
@@ -213,6 +260,8 @@ function showCourse(track = "js") {
 
 function lessonFormat(id) {
   const game = byId.get(id);
+  if (game.bugs) return tr("Test design");
+  if (game.lines) return tr("Experiment");
   if (game.fn || game.mode === "code" || game.mode === "final") return tr("Code");
   if (game.predict) return tr("Prediction");
   if (game.sample) return tr("Review");
@@ -227,7 +276,7 @@ function renderCourse() {
   const inFormat = id => !format || lessonFormat(id) === format;
   const covered = topics.filter(t => t.ids.length);
   const finished = covered.filter(t => t.ids.every(done));
-  $("coverage").textContent = `${tr("Sections")}: ${curriculum.length} · ${tr("Topics on")} javascript.info: ${topics.length} · ${tr("With practice")}: ${covered.length} · ${tr("All available tasks completed")}: ${finished.length}. ${tr("Difficulty levels are suggestions for")} QA.`;
+  $("coverage").textContent = `${tr("Sections")}: ${curriculum.length} · ${tr("Topics on")} javascript.info: ${topics.length} · ${tr("Completed")}: ${finished.length}/${covered.length}`;
   $("sections").replaceChildren();
   for (const [section] of curriculum) {
     const matches = topics.filter(t => t.section === section &&
@@ -237,9 +286,13 @@ function renderCourse() {
       (!status || (status === tr("Completed") ? finished.includes(t) : !finished.includes(t))));
     if (!matches.length) continue;
     const group = document.createElement("details");
+    group.dataset.section = section;
     group.open = !!(search || status || depth || format);
     const heading = document.createElement("summary");
-    heading.textContent = `${section} · ${matches.filter(t=>finished.includes(t)).length}/${matches.length}`;
+    heading.textContent = section;
+    const tally = document.createElement("span");
+    tally.textContent = `${matches.filter(t=>finished.includes(t)).length}/${matches.length}`;
+    heading.append(tally);
     group.append(heading);
     for (const topic of matches) {
       const row = document.createElement("div");
@@ -249,11 +302,14 @@ function renderCourse() {
       tag.textContent = `${topic.level} · ${topic.ids.length ? `${tr("Practice")} ${count}/${topic.ids.length}` : tr("In the plan")}`;
       if (finished.includes(topic)) tag.className = "success";
       row.append(article(topic),tag);
+      const practice = document.createElement("div");
+      practice.className = "practice";
       for (const id of topic.ids.filter(inFormat)) {
         const button = lessonLink(id);
         button.textContent = `${lessonFormat(id)} · ${button.textContent}`;
-        row.append(button);
+        practice.append(button);
       }
+      if (practice.childElementCount) row.append(practice);
       group.append(row);
     }
     $("sections").append(group);

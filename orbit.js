@@ -143,7 +143,7 @@ function classify(failed) {
 lessons.push(...orbitLessons);
 worlds.push({title:tr("Orbit"),engine:"orbit",icon:"☄",description:tr("Asynchronous signals, queues and error handling"),ids:orbitLessons.map(g=>g.id)});
 skills.push(
-  [tr("asynchronicity"),["callback","countdown","settle","chain","queue","parallel","bridge","awaitSignal","allSignals"],"Using_promises",
+  [tr("Asynchronous JavaScript"),["callback","countdown","settle","chain","queue","parallel","bridge","awaitSignal","allSignals"],"Using_promises",
     tr("Before checking the result, wait for action. Independent queries can be run together, but don't run the second one before the first one if it needs a response from the first one.")],
   [tr("Error handling"),["recover","fault","landing"],"Control_flow_and_error_handling",
     tr("Check that the service returned the expected error. Clear the data, put it in finally.")]

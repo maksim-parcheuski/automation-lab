@@ -117,9 +117,11 @@
 #channelBody select{width:100%}
 #radar{position:absolute;right:6%;top:16%;width:82px;aspect-ratio:1;border-radius:50%;border:1px solid #7befd678;
   background:radial-gradient(circle at 33% 30%,var(--gold) 2px,transparent 3px),radial-gradient(circle at 71% 60%,var(--mint) 2px,transparent 3px),
-    repeating-radial-gradient(circle,#8cf3cc44 0 1px,transparent 2px 12px),conic-gradient(from 40deg,#8cf3cc99,transparent 28%),#122537;
-  box-shadow:0 0 28px #8cf3cc1f;animation:spinOrbit 25s linear infinite}
-#bridge #downloadLog{background:var(--mint);color:#142338}
+    linear-gradient(#8cf3cc33 0 0) center/1px 100% no-repeat,linear-gradient(#8cf3cc33 0 0) center/100% 1px no-repeat,
+    repeating-radial-gradient(circle,#8cf3cc44 0 1px,transparent 2px 12px),#122537;
+  box-shadow:0 0 28px #8cf3cc1f}
+#radar::before{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(transparent 70%,#8cf3cc66 99%,#a7ffeb 99%);animation:spinOrbit 3.6s linear infinite}
 #crewSummary{display:grid;gap:8px}
 #crewSummary button{font-size:14px;padding:12px;text-align:left;color:var(--gold);min-height:44px}
 .fleetLine{display:flex;gap:4px;margin-top:10px}

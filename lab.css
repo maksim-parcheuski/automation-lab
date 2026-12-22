@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+html{scrollbar-gutter:stable}
 :root{color-scheme:dark;--mint:#8cf3cc;--soft:#b6b5cf;--edge:#393951;--gold:#ffda77}
 body{margin:0;background:radial-gradient(ellipse at 20% 0%,#252341,transparent 60%),#10101d;color:#faf9ff;font:16px/1.5 system-ui,sans-serif;min-height:100vh}
 header,main{width:min(1080px,93%);margin:auto}
@@ -7,9 +8,9 @@ header,footer,.caption{justify-content:space-between}
 header{padding:20px 0 24px;display:grid;grid-template-columns:1fr auto auto}
 .sessionTools{margin-left:auto}
 .languageTools{display:contents}
-.languagePicker{position:relative;display:flex;align-items:center;justify-self:end}
+.languagePicker{position:relative;display:flex;align-items:center;justify-self:end;margin:0}
 .languagePicker svg{position:absolute;left:12px;color:var(--mint);pointer-events:none}
-#language{padding:8px 8px 8px 36px;font-size:14px}
+#language{padding:8px 32px 8px 36px;font-size:14px}
 #language,#sound{min-height:44px}
 strong{font-size:21px;letter-spacing:-.8px}
 .mark{background:var(--mint);color:#161629;width:36px;height:36px;display:grid;place-items:center;border-radius:12px;font:900 30px/1 monospace}
@@ -27,8 +28,33 @@ button:disabled{opacity:.48;cursor:default}
 #checkpoint pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mint);margin:6px 0}
 #checkpoint input{width:110px;background:#111122;color:white;font:inherit;border:1px solid var(--soft);padding:10px;border-radius:10px;margin-right:12px}
 #checkpoint form button{background:var(--mint);color:#142338;width:100%;margin-bottom:10px}
+#revisionPlan{margin:20px 0;padding:clamp(14px,3vw,28px);background:#1c1c2f;border:1px solid var(--edge);border-radius:20px;overflow-wrap:anywhere}
+#revisionPlan h2{margin:0}
+#revisionPlan h3{margin:20px 0 6px}
+#revisionPlan p{margin:8px 0}
+#revisionPlan small{color:var(--soft)}
+#revisionPlan div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--edge);padding:10px 0;margin-top:8px}
+#revisionPlan button,#reviewDue{color:var(--mint);max-width:100%;overflow-wrap:anywhere}
 #score{color:var(--gold);font-weight:700;margin-right:10px}
-#sound{font-size:13px;padding:8px 12px;background:transparent;color:var(--soft)}
+#sound{display:grid;place-items:center;width:44px;padding:0;background:transparent;color:var(--soft)}
+#sound[aria-pressed=true]{color:var(--mint)}
+#sound[aria-pressed=true] .mute,#sound[aria-pressed=false] .waves{display:none}
+#flightDeck svg,#sound svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#flightDeck{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:5px;margin-bottom:24px;
+  border:1px solid #414260;border-radius:18px;background:linear-gradient(110deg,#20223b,#12152b);box-shadow:0 10px 32px #07091940}
+#flightDeck button{display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 4px;min-height:46px;
+  font-size:14px;color:#c2c6e0;background:none;border-color:transparent}
+#flightDeck button:hover{color:white;background:#ffffff0a}
+#flightDeck button[aria-current]{color:var(--mint);background:#17353f;border-color:#40766f;box-shadow:inset 0 -2px #8cf3cc80}
+main h1:focus{outline:none}
+@media(max-width:960px){
+  #flightDeck button{flex-direction:column;gap:5px;font-size:13px;line-height:1.2}
+}
+@media(max-width:680px){
+  #flightDeck{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px;gap:2px}
+  #flightDeck button{font-size:12px;padding:6px 2px;overflow-wrap:anywhere}
+  #flightDeck svg{width:18px;height:18px}
+}
 nav{margin-bottom:20px;display:grid;grid-template-columns:repeat(6,1fr)}
 nav button{background:transparent;padding:8px 3px;color:var(--soft);border-color:transparent}
 nav b{color:#a29fcb;margin-right:6px}
@@ -62,7 +88,10 @@ pre,.output{white-space:pre-wrap;background:#111120;color:#d3c0ff;border-radius:
 #go{background:var(--mint);color:#112d28;flex:1;border:0}
 .actions button{min-height:52px;font-size:17px}
 #reset{font-size:22px;width:52px;padding:0}
-summary{cursor:pointer;font-size:14px;margin-top:18px}
+summary{cursor:pointer;font-size:14px;margin-top:18px;display:flex;align-items:center;gap:12px;list-style:none;overflow-wrap:anywhere}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";margin-left:auto;flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
 details p{font-size:15px;margin-bottom:0}
 footer{padding:20px 4px;color:#a6a4be}
 label{display:block;margin:12px 0}
@@ -70,7 +99,10 @@ input[type=range]{width:100%;margin-inline:0;accent-color:var(--mint)}
 pre input,textarea{background:#21213b;border:1px solid #7769ad;color:#e1dbff;font:inherit;padding:6px;border-radius:7px}
 pre input{width:7ch}
 textarea{display:block;resize:vertical;width:100%;line-height:1.55}
-pre select{padding:4px}
+pre select{padding:4px 32px 4px 6px}
+select{appearance:none;padding-right:34px;max-width:100%;min-width:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M2 5l5 5 5-5' stroke='%23c2c6e0' fill='none' stroke-width='1.8'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center}
 .orbs{display:flex;width:100%;justify-content:space-evenly;align-items:center;text-align:center;gap:6px}
 .orb{width:clamp(105px,17vw,180px);aspect-ratio:1;display:grid;place-items:center;margin-bottom:14px;border:1px dashed #aaa1df;border-radius:50%}
 .orb i{display:block;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 24%,#ffffffaa,transparent 44%),var(--color);transition:width .15s}
@@ -97,14 +129,14 @@ pre select{padding:4px}
   footer{flex-wrap:wrap}
 }
 @media(max-width:600px){
-  header{grid-template-columns:1fr auto;gap:8px}
-  .languagePicker{grid-column:2;grid-row:1}
-  .sessionTools{grid-column:1/-1;margin:0;justify-content:space-between}
-  #language{padding-left:30px;padding-right:4px}
-  .languagePicker svg{left:8px}
+  header{gap:5px;padding:10px 0}
+  header strong,.sessionTools{gap:5px}
+  #language{width:44px;padding:0;color:transparent;background-image:none}
+  #language option{color:white;background:#2c2c44}
+  .languagePicker svg{left:13px}
 }
 @media(max-width:430px){nav button{font-size:0}nav b{font-size:14px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
 #back{margin-bottom:14px;padding:8px 0;color:var(--mint);border:none;background:none}
 #mapTitle:focus{outline:none}
@@ -134,7 +166,11 @@ button:disabled .enter{color:var(--soft)}
 h2{margin:0;font-size:21px;letter-spacing:-.6px}
 .profile p{margin:4px 0 16px}
 #skills summary{font-weight:500;color:#eeeef9;margin:12px 0 0}
-#skills summary span,#earned{float:right}
+#skills summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px}
+#skills summary::after{grid-area:1/3}
+#skills summary span{color:var(--mint);font-variant-numeric:tabular-nums}
+#skills progress{grid-column:1/-1}
+#earned{float:right}
 #skills progress{display:block;width:100%;height:6px;margin-top:6px;border:0;border-radius:6px;overflow:hidden;accent-color:var(--mint);background:#393951}
 #skills progress::-webkit-progress-bar{background:#393951}
 #skills progress::-webkit-progress-value{background:var(--mint)}
