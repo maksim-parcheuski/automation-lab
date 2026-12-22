@@ -51,6 +51,7 @@ main h1:focus{outline:none}
   #flightDeck button{flex-direction:column;gap:5px;font-size:13px;line-height:1.2}
 }
 @media(max-width:680px){
+  body:has(#play:not([hidden])) header{padding:8px 0}
   #flightDeck{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px;gap:2px}
   #flightDeck button{font-size:12px;padding:6px 2px;overflow-wrap:anywhere}
   #flightDeck svg{width:18px;height:18px}
@@ -138,7 +139,7 @@ select{appearance:none;padding-right:34px;max-width:100%;min-width:0;
 @media(max-width:430px){nav button{font-size:0}nav b{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
-#back{margin-bottom:14px;padding:8px 0;color:var(--mint);border:none;background:none}
+#title:focus{outline:none}
 #mapTitle:focus{outline:none}
 #worlds,.profile{display:grid;gap:18px;grid-template-columns:repeat(3,1fr)}
 #worlds button,.profile section{border-radius:22px;border:1px solid var(--edge);background:#1c1c2f;padding:22px;min-width:0;text-align:left}

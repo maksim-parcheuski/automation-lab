@@ -263,12 +263,12 @@
       <div id="sections"></div>
     </section>
     <div id="play" hidden>
-    <button id="back">← World map</button>
-    <button id="toCourse">Course</button>
-    <button id="askCaptain" aria-controls="logNote" aria-expanded="false">SOS · Ask for help</button>
     <button id="missionOrbit" hidden>Team orbit</button>
     <span id="routeLabel" hidden></span>
-    <nav aria-label="Mini-games"></nav>
+    <div class="missionBar">
+      <nav aria-label="Mini-games"></nav>
+      <button id="askCaptain" aria-controls="logNote" aria-expanded="false" aria-haspopup="dialog">SOS</button>
+    </div>
     <section class="panel">
       <div class="visual">
         <div class="caption"><span id="world"></span><span id="level"></span></div>
@@ -276,21 +276,44 @@
         <div id="trace" aria-live="polite"></div>
       </div>
       <div class="task">
-        <h1 id="title"></h1>
+        <h1 id="title" tabindex="-1"></h1>
         <div id="missionReview" role="status" hidden></div>
         <div id="checkNotice" role="status" hidden></div>
         <p id="intro"></p>
-        <details id="walkthrough" hidden></details>
         <div id="controls"></div>
         <div id="feedback" role="status"></div>
         <div class="actions">
           <button id="reset" title="Start again" aria-label="Start again">↺</button>
           <button id="go"></button>
         </div>
-        <details id="lessonHint"><summary>Hint</summary><p id="hint"></p></details>
-        <details id="learn"><summary>Learn more</summary><div id="resources"></div></details>
-        <details id="logNote">
-          <summary>Flight log · Ask for help (SOS)</summary>
+        <div class="lessonTools">
+          <button id="lessonHint" aria-expanded="false" aria-controls="hint">Hint</button>
+          <button id="showGuide" aria-haspopup="dialog">Worked example</button>
+          <button id="showCases" aria-haspopup="dialog">Test cases</button>
+        </div>
+        <p id="hint" hidden></p>
+        <dialog id="lessonGuide" aria-labelledby="guideTitle">
+          <div class="guideHeader">
+            <h2 id="guideTitle"></h2>
+            <form method="dialog"><button>Close</button></form>
+          </div>
+          <div class="lessonTools" id="guideSections">
+            <button aria-controls="examplePanel">Worked example</button>
+            <button aria-controls="soloPanel">Independent practice</button>
+            <button aria-controls="casePanel">Test cases</button>
+          </div>
+          <section id="examplePanel">
+            <div id="walkthrough"></div>
+            <div id="resources"></div>
+          </section>
+          <section id="soloPanel" hidden></section>
+          <section id="casePanel" hidden></section>
+        </dialog>
+        <dialog id="logNote" aria-labelledby="noteTitle">
+          <div class="guideHeader">
+            <h2 id="noteTitle">Flight log · Ask for help (SOS)</h2>
+            <form method="dialog"><button>Close</button></form>
+          </div>
           <textarea id="reflection" maxlength="1200" placeholder="How does your solution work or where did you get stuck?" aria-label="Explanation or question"></textarea>
           <small id="sosHelp"></small>
           <div class="crewLinks">
@@ -298,7 +321,7 @@
             <button id="shareSOS" hidden>Open flight log →</button>
           </div>
           <small id="sosStatus" role="status"></small>
-        </details>
+        </dialog>
       </div>
     </section>
     </div>

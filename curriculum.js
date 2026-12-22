@@ -153,7 +153,6 @@ function article({slug,title}) {
 function renderResources(id) {
   const related = {repair:"debugging-chrome",shorten:"coding-style",probe:"testing-mocha",test:"testing-mocha"};
   const links = topics.filter(t => t.ids.includes(id) || t.slug === related[id]);
-  $("learn").open = false;
   $("resources").replaceChildren();
   const explanation = document.createElement("p");
   const [,,guide,example] = skills.find(([,ids]) => ids.includes(id));

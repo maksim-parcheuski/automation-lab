@@ -89,9 +89,8 @@ function renderRevisionPlan() {
       row.append(node("span",`${planet.title} · ${reasons[priority]}`),action(drill ? tr("Independent practice") : byId.get(id).title,()=>{
         openGame(reachableMission(id));
         if (drill) {
-          const panel = $("walkthrough");
-          panel.open = panel.querySelector("details").open = true;
-          panel.querySelector("textarea").focus();
+          openGuide("soloPanel");
+          $("soloPanel").querySelector("textarea").focus();
         }
       }));
       panel.append(row);

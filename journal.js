@@ -115,7 +115,7 @@ function recordWin() {
   wonThisVisit = true;
   recordActivity(entry=>{
     if (!entry.passed) {
-      entry.firstHinted = entry.hints>0 || $("lessonHint").open;
+      entry.firstHinted = entry.hints>0 || !$("hint").hidden;
       entry.passed = Date.now();
     }
     const code = controls.querySelector("textarea")?.value;
@@ -133,8 +133,9 @@ function renderSOS(error="") {
   const active = !!journal.entries[current]?.sos;
   const ask = $("askCaptain");
   ask.classList.toggle("active",active);
-  ask.textContent = active ? tr("SOS · Request active") : tr("SOS · Ask for help");
-  if (activeRoute?.project) ask.textContent = `SOS · ${activeRoute.title}`;
+  ask.textContent = active ? "● SOS" : "SOS";
+  ask.title = activeRoute?.project ? `SOS · ${activeRoute.title}` : active ? tr("SOS · Request active") : tr("SOS · Ask for help");
+  ask.setAttribute("aria-label",ask.title);
   let link;
   try { link = subscription(); }
   catch (e) { error = e.message; }
@@ -147,13 +148,19 @@ function renderSOS(error="") {
     : link.sent>=journal.updated ? tr("SOS sent to the captain’s dashboard.") : tr("SOS pending. Waiting for cloud confirmation."));
 }
 
+function openNote() {
+  renderSOS();
+  $("logNote").showModal();
+  $("askCaptain").setAttribute("aria-expanded","true");
+  $("reflection").focus();
+}
+
 function startLog(game) {
   wonThisVisit = false;
   $("askCaptain").hidden = !journal;
   $("logNote").hidden = !journal;
   if (!journal) return;
   const entry = journal.entries[game.id];
-  $("logNote").open = false;
   $("reflection").value = entry?.note ?? "";
   const log = $("logNote");
   $("askCaptain").onclick = () => {
@@ -161,17 +168,13 @@ function startLog(game) {
       openProjectChannel(activeRoute);
       return;
     }
-    log.open = true;
-    $("reflection").focus({preventScroll:true});
-    log.scrollIntoView({block:"center"});
+    openNote();
   };
   $("askCaptain").setAttribute("aria-controls",activeRoute?.project ? "projectChannel" : "logNote");
-  log.querySelector("summary").textContent = activeRoute?.project ? tr("Personal flight log · Not the project channel") : tr("Flight log · Ask for help (SOS)");
-  log.ontoggle = () => {
-    $("askCaptain").setAttribute("aria-expanded",log.open);
-    if (log.open) renderSOS();
-  };
+  $("noteTitle").textContent = activeRoute?.project ? tr("Personal flight log · Not the project channel") : tr("Flight log · Ask for help (SOS)");
+  log.onclose = ()=>$("askCaptain").setAttribute("aria-expanded","false");
   $("shareSOS").onclick = () => {
+    log.close();
     openBridge(false,"logAccount");
     announce(location.protocol==="file:" ? tr("Local mode. Progress stays on this device.")
       : tr("Sign in and send the report using your captain’s ID."));

@@ -150,7 +150,7 @@ function showMissionReview() {
     el.append(node("b",tr("SOS · Answer received")));
     el.append(action(tr("Close SOS"),()=>{
       $("sos").click();
-      $("logNote").open = true;
+      openNote();
       $("sos").focus();
     }));
   }
@@ -886,9 +886,12 @@ function initCrew() {
     if (!wonThisVisit && !$("play").hidden && !byId.get(current).commands)
       recordActivity(item=>item.runs++);
   },true);
-  $("lessonHint").addEventListener("toggle",()=>{
-    if ($("lessonHint").open && !$("play").hidden) recordActivity(item=>item.hints++);
-  });
+  $("lessonHint").onclick = ()=>{
+    const hint = $("hint");
+    hint.hidden = !hint.hidden;
+    $("lessonHint").setAttribute("aria-expanded",String(!hint.hidden));
+    if (!hint.hidden) recordActivity(item=>item.hints++);
+  };
   if (location.protocol!=="file:" && supabaseUrl && publishableKey) {
     initSync();
   }

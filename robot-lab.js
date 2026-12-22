@@ -48,6 +48,19 @@ const robotStories = [
     ],
     discovery:tr("Beacon: the last shuttle is waiting for our crew at gate 200."),
     ending:tr("The blockade is down. Everyone is home. A new star appears on the map…")
+  },
+  {
+    name:tr("Relay · The silent moon"),boss:tr("Signal Ghost"),relic:"📡",terrain:"ϟ",enemy:"👻",
+    story:tr("A silent moon is sending two conflicting signals. Restore the relay and evacuate the outpost."),
+    scenes:[
+      tr("The bridge is folding under my wheels. The west switch is off!"),
+      tr("The sun just set. Switch the beacon to backup power."),
+      tr("Something is jamming the rescue drone. Its launch light is still green."),
+      tr("The rescue terminal charged us for a free pickup. Check the AI patch."),
+      tr("The last passengers are waiting. A blocked ticket just turned the gate green.")
+    ],
+    discovery:tr("Black box: the ghost can forge a ticket but cannot clear the block list."),
+    ending:tr("Relay restored. The last shuttle is clear. A signal from the next planet splits in two…")
   }
 ];
 
@@ -69,14 +82,6 @@ function robotBoard(host,zone) {
   const status = node("div");
   status.setAttribute("role","status");
   board.append(meter,grid,status);
-  if (host===scene) {
-    const find = node("div");
-    const scan = action(`${story.relic} ${tr("Scan terrain")}`,()=>{
-      find.replaceChildren(node("small",story.discovery));
-    });
-    find.append(scan);
-    board.append(find);
-  }
   host.append(board);
   let route,cost,steps,gate,drive;
   function draw(game,[args,expected],layout=0) {
@@ -99,7 +104,7 @@ function robotBoard(host,zone) {
       for (let i=1;i<=args[1];i++) tiles[route[i]].textContent = "📦";
     } else if (steps>1) tiles[route[1]].textContent = story.relic;
     meter.textContent = drive ? `⚡ ${cost} × ${steps}` : gate ? `🔐 ${expected}` : `📦 → ${describeValue(expected)}`;
-    status.textContent = tr("Ready for launch");
+    status.textContent = "";
     face.textContent = "";
     pilot.dataset.mood = "";
     tiles[route[0]].append(pilot);
@@ -160,6 +165,17 @@ function escapeTrials(zone,n) {
       trial("Allow only the numeric pass code, not its text copy.",["pass","key"],"open","const open = pass == key;",[[[x,x],true],[[String(x),x],false],[[x+1,x],false]]),
       trial("Open below the speed limit, never at it. Both readings are text.",["speed","limit"],"open","const open = speed < limit;",[[[String(a),String(x)],true],[["10","2"],false],[["5","5"],false]]),
       trial("Launch if charge reaches or exceeds the minimum. Check both neighbours.",["charge","min"],"open","const open = charge > min;",[[[x,x],true],[[x-1,x],false],[[x+1,x],true]])
+    ];
+    case 4: return [
+      trial("Transmit only when powered and not muted.",["power","muted"],"send","const send = power || muted;",
+        [[[true,true],false],[[true,false],true],[[false,false],false],[[false,true],false]]),
+      trial("Keep a zero delay. Use backup only for a missing delay.",["delay","backup"],"wait","const wait = delay || backup;",
+        [[[0,x],0],[[null,a],a],[[b,x],b],[[undefined,x],x]]),
+      trial("Accept a beacon or a flare, but never a jammed signal.",["beacon","flare","jammed"],"accept","const accept = beacon || flare && !jammed;",
+        Array.from({length:8},(_,i)=>{
+          const flags = (i+n)%8;
+          return [[!!(flags&4),!!(flags&2),!!(flags&1)],[2,4,6].includes(flags)];
+        }))
     ];
   }
 }
@@ -263,29 +279,37 @@ function trainingField(game,input) {
   const layout = (planet.robotZone+chapter)%4;
   const radio = node("div");
   radio.className = "robotRadio";
-  radio.append(node("b",story.name),node("span",story.scenes[chapter]));
+  $("level").textContent = story.name;
+  const message = node("span",story.scenes[chapter]);
+  const scan = action(story.relic,()=>{
+    const exploring = scan.getAttribute("aria-pressed")!=="true";
+    message.textContent = exploring ? story.discovery : story.scenes[chapter];
+    scan.setAttribute("aria-pressed",String(exploring));
+  });
+  scan.title = tr("Scan terrain");
+  scan.setAttribute("aria-label",scan.title);
+  scan.setAttribute("aria-pressed","false");
+  radio.append(message,scan);
   scene.append(radio);
   const board = robotBoard(scene,planet.robotZone);
   const memory = node("code");
   memory.className = "robotMemory";
-  const cases = node("details");
-  cases.className = "robotCases";
-  cases.append(node("summary",tr("Test flights")));
-  scene.append(memory,cases);
+  const cases = $("casePanel");
+  cases.append(node("p",tr("Try one input without scoring. Run tests checks every input.")));
+  scene.append(memory);
   const switches = node("div");
   switches.className = "flightSwitches";
   controls.prepend(switches);
   let selected = 0;
   let line = 0;
-  const buttons = game.tests.map(([args],i)=>{
-    const button = action(args.map(describeValue).join(" · "),()=>{
+  const buttons = game.tests.map((_,i)=>{
+    const button = action(tr("Test flight"),()=>{
       selected = i;
-      reset();
+      $("lessonGuide").close();
+      experiment(false);
     });
-    if (game.tests.length>1) switches.append(button);
     return button;
   });
-  const preview = action(tr("Test flight"),()=>experiment(false));
   const step = action(tr("Execute line"),()=>experiment(true));
   async function experiment(stepping) {
     const lines = input.value.split("\n");
@@ -320,26 +344,31 @@ function trainingField(game,input) {
       }
     }
   }
-  switches.append(preview,step);
+  switches.append(controls.querySelector(".draft"),step);
   function busy(value) {
-    for (const button of [...buttons,preview,step]) button.disabled = value || input.disabled;
+    for (const button of [...buttons,step]) button.disabled = value || input.disabled;
+    switches.hidden = input.disabled;
+    for (const button of buttons) button.hidden = input.disabled;
   }
-  function reset() {
+  function reset(test=game.tests[selected]) {
     line = 0;
     input.parentElement.style.removeProperty("--line");
-    buttons.forEach((button,i)=>button.setAttribute("aria-pressed",i===selected));
-    const test = game.tests[selected];
     board.draw(game,test,layout);
-    memory.textContent = game.id==="memory-trace" ? "energy = ?" : game.caseLabel(...test).trim();
+    memory.textContent = game.inputs.map((key,i)=>`${key} = ${describeValue(test[0][i])}`).join(", ");
   }
   reset();
-  input.addEventListener("input",reset);
-  return {cases,busy,message:()=>board.status.textContent,async play(tests,results,checks,signal) {
+  input.addEventListener("input",()=>reset());
+  return {busy,addCase(row,i) {
+    const flight = node("div");
+    flight.className = "testFlight";
+    flight.append(row);
+    if (buttons[i]) flight.append(buttons[i]);
+    cases.append(flight);
+  },async play(tests,results,checks,signal) {
     const failed = checks.indexOf(false);
     const i = failed<0 || !checks[selected] ? selected : failed;
     if (i<game.tests.length) selected = i;
-    reset();
-    memory.textContent = game.caseLabel(...tests[i]).trim();
+    reset(tests[i]);
     await board.play(game,tests[i],results[i],checks[i],signal,layout);
   }};
 }

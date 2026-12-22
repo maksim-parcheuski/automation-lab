@@ -6,7 +6,7 @@ const corePlanets = [
     description:tr("Power up the robot, save a backup and swap two cargo tags."),
     example:tr("Save the balance before a payment. Reading it twice after the payment cannot tell you what changed."),
     items:[
-      robotTask("memory-trace","variables","Last spark","Run first. Each step costs one spark. Change 2 in the editor to stop exactly on the star. let gives a value a name.",
+      robotTask("memory-trace","variables","Last spark","One spark per step. Change 2 to reach the star. let names the charge energy.",
         [],"energy","let energy = 2;",[[[],4]],"Count the gaps, not the tiles.","The robot read energy and took exactly four steps."),
       robotTask("memory-predict","variables","Plug in the spare","The dock supplies a different spare battery on each run. Replace the zero on line 2 with the name of that input.",
         ["spare"],"energy","let energy = 1;\nenergy = 0;",[[[4],4],[[2],2],[[3],3]],"Read the right side of = first. Then replace the old energy.","With let you can change the value without declaring it twice."),
@@ -14,7 +14,7 @@ const corePlanets = [
         ["energy"],"energy","energy = 0;\nconst saved = energy;\nenergy = saved;",[[[4],4],[[3],3],[[1],1]],"Capture the starting state before the action under test.","The backup survives the blackout. A copied number is not a live link."),
       {
         id:"memory-swap",topic:"variables",name:tr("Practice"),title:tr("Incident 01 · Swapped parcels"),
-        intro:tr("The scanner supplies two different parcel IDs, left and right. The code loses one ID. Rewrite the assignments so the parcels swap places. The test reads both IDs in order. Do not hard-code them."),
+        intro:tr("Swap left and right without losing either ID. The IDs change on each flight."),
         starter:"left = right;\nright = left;",fn:"swap",inputs:["left","right"],
         caseLabel:([left,right],[a,b])=>`left = ${left}, right = ${right}\n→ left = ${a}, right = ${b}`,
         resultLabel:value=>Array.isArray(value) ? `left = ${describeValue(value[0])}, right = ${describeValue(value[1])}` : describeValue(value),
@@ -44,7 +44,7 @@ const corePlanets = [
         ["cell","boost"],"energy","const energy = Number(cell + boost);",[[["2",3],5],[["03",1],4],[["0",2],2]],"Convert cell first, then add boost.","Convert before adding. Once joined, the digits are one value."),
       {
         id:"types-checkout",topic:"type-conversions",name:tr("Practice"),title:tr("Incident 02 · Checkout"),
-        intro:tr("Two fields, price and shipping, contain valid dollar amounts as text. Write a line declaring total as their numeric sum. Both fields can change. The test reads total automatically."),
+        intro:tr("Fix total: add price and shipping as numbers. Both arrive as text."),
         starter:"const total = price + shipping;",fn:"checkout",inputs:["price","shipping"],
         caseLabel:([price,shipping],expected)=>`price = "${price}", shipping = "${shipping}"\n→ total = ${expected}`,
         wrap:code=>`function checkout([price, shipping]) {\n${code}\nreturn total;\n}`,
@@ -72,7 +72,7 @@ const schoolStages = [
       worlds.find(w=>w.track==="browser"),automationPlanets.at(-1)]}
 ];
 const schoolPlanets = schoolStages.flatMap(stage=>stage.planets);
-for (const [index,planet] of corePlanets.slice(0,4).entries()) {
+for (const [index,planet] of corePlanets.slice(0,5).entries()) {
   planet.robotZone = index;
   planet.items.at(-1).name = tr("Bug hunt");
 }

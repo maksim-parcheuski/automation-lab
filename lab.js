@@ -178,12 +178,10 @@ function win() {
   }
   if (reward) $("feedback").append(`\n\n🏆 ${tr("A new achievement")}: ${reward[2]}`);
   if (journal && byId.get(current).discuss) {
-    $("feedback").append(node("p",byId.get(current).discuss),action(tr("Explain to the captain"),()=>{
-      $("logNote").open = true;
-      $("reflection").focus();
-    }));
+    $("feedback").append(node("p",byId.get(current).discuss),action(tr("Explain to the captain"),openNote));
   }
   $("lessonHint").hidden = true;
+  $("hint").hidden = true;
   const {ids} = worldAt(current);
   let next = ids[ids.indexOf(current)+1];
   if (activeRoute) {
@@ -228,7 +226,7 @@ function openGame(index) {
   navigation();
   for (const id of ["title","intro","hint"]) $(id).textContent = game[id];
   const world = worldAt(index);
-  $("routeLabel").hidden = !activeRoute;
+  $("routeLabel").hidden = !activeRoute || schoolRoutes.some(route=>route[2]===activeRoute.ids);
   if (activeRoute) {
     const count = activeRoute.ids.filter(done).length;
     $("routeLabel").textContent = `↗ ${activeRoute.title} · ${count}/${activeRoute.ids.length}${activeRoute.ids.includes(index) ? "" : tr(" · Preparation")}`;
@@ -236,14 +234,16 @@ function openGame(index) {
   $("world").textContent = world.title;
   $("level").textContent = `${world.ids.indexOf(index)+1} / ${world.ids.length}`;
   renderResources(index);
-  if (fromMap) $("back").focus({preventScroll:true});
+  if (fromMap) $("title").focus({preventScroll:true});
   $("trace").textContent = $("feedback").textContent = $("feedback").className = "";
   scene.replaceChildren();
   scene.removeAttribute("aria-live");
   controls.replaceChildren();
   renderWalkthrough(world);
   const hint = $("lessonHint");
-  hint.open = hint.hidden = false;
+  hint.hidden = false;
+  hint.setAttribute("aria-expanded","false");
+  $("hint").hidden = true;
   $("reset").onclick = () => openGame(index);
   go.disabled = false;
   go.textContent = tr("▶  Run");
@@ -253,13 +253,18 @@ function openGame(index) {
   reportOrbitLocation();
 }
 
-$("back").onclick = showMap;
+for (const button of $("flightDeck").children) {
+  button.setAttribute("aria-label",button.textContent);
+  button.title = button.textContent;
+}
+$("showGuide").onclick = ()=>openGuide("examplePanel");
+$("showCases").onclick = ()=>openGuide("casePanel");
 $("signal").onclick = sendSignal;
 for (const view of ["space","list","route"]) $(view+"View").onclick = () => changeView(view);
 $("home").onclick = showMap;
 $("progressLink").onclick = showProgress;
-$("courseLink").onclick = () => showCourse($("tracks").querySelector('[aria-pressed="true"]')?.dataset.track);
-$("toCourse").onclick = () => showCourse(worldAt(current).track);
+$("courseLink").onclick = () => showCourse($("play").hidden ?
+  $("tracks").querySelector('[aria-pressed="true"]')?.dataset.track : worldAt(current).track);
 for (const button of $("tracks").children) button.onclick = () => showCourse(button.dataset.track);
 for (const filter of ["search","depth","status","format"]) $(filter).oninput = renderCourse;
 initCrew();

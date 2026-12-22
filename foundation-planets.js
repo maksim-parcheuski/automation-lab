@@ -42,14 +42,14 @@ const foundationPlanets = [
         ["price","boxes","fee"],"total","const total = (price + fee) * boxes;",[[[5,2,3],13],[[9,1,4],13],[[2,4,0],8]],"Try one parcel. Would that expose the bug?","One parcel hid the error. Two exposed it."),
       {
         id:"math-bill",topic:"operators",name:tr("Practice"),title:tr("Incident 03 · Coupon scope"),
-        intro:tr("Declare total. Apply the percentage off to all units of price, then add fee once. All inputs are numbers. For 20% off, subtract subtotal * 20 / 100."),
+        intro:tr("Fix total: discount price × units by off percent, then add fee once."),
         ...statementTask(["price","units","off","fee"],"total","const total = (price + fee) * units - off;"),
         tests:[[[25,4,20,5],85],[[40,2,10,0],72],[[50,1,100,8],8],[[7,3,0,2],23]],
         extraCase:()=>{
           const units = 2+Math.floor(Math.random()*12);
           return [[20,units,25,3],15*units+3];
         },
-        hint:tr("Compute subtotal first. Shipping is never discounted."),
+        hint:tr("Compute subtotal = price * units. Subtract subtotal * off / 100 before adding fee."),
         win:tr("Even a 100% coupon leaves the delivery fee."),
         discuss:tr("Which input catches charging shipping once per unit?")
       }
@@ -68,7 +68,7 @@ const foundationPlanets = [
         ["code"],"open","const open = code == 200;",[[[200],true],[["200"],false],[[201],false]],"The quotation marks matter to ===.","Strict equality checks both type and value."),
       {
         id:"compare-stock",topic:"comparison",name:tr("Practice"),title:tr("Incident 04 · Last seat"),
-        intro:tr("Declare available as a boolean. A reservation succeeds when the seats left are at least the requested quantity. Both fields contain numeric text. >= includes equality."),
+        intro:tr("Set available to true if left covers requested, including an exact match. Both are text."),
         ...statementTask(["left","requested"],"available","const available = left > requested;"),
         tests:[[["2","2"],true],[["10","3"],true],[["4","12"],false],[["0","1"],false]],
         extraCase:()=>{
@@ -86,39 +86,40 @@ const foundationPlanets = [
     example:tr("Change one flag at a time while keeping the other flags fixed."),
     items:[
       {
-        id:"logic-both",topic:"logical-operators",name:tr("Prediction"),title:tr("Paid but cancelled"),
-        intro:tr("For booleans, && requires both sides to be true. ! reverses a boolean. Can this parcel ship?"),
-        sample:"const paid = true;\nconst cancelled = true;\nreturn paid && !cancelled;",predict:true,options:[true,false],
-        hint:tr("Evaluate !cancelled first."),
-        win:tr("Payment is not enough. The cancellation blocks dispatch.")
+        id:"logic-both",topic:"logical-operators",name:tr("Experiment"),title:tr("Twin switches"),
+        intro:tr("Open the bridge only when both switches are on. && means both must be true."),
+        ...statementTask(["east","west"],"open","const open = east;"),
+        tests:[[[true,false],false],[[false,true],false],[[true,true],true],[[false,false],false]],
+        hint:tr("Put && between east and west."),
+        win:tr("One switch alone cannot open the bridge.")
       },
       {
-        id:"logic-either",topic:"logical-operators",name:tr("Prediction"),title:tr("The priority lane"),
-        intro:tr("|| needs at least one true side. && runs before ||. Does this expression accidentally give a suspended VIP access?"),
-        sample:"const vip = true;\nconst crew = false;\nconst suspended = true;\nreturn vip || crew && !suspended;",predict:true,options:[true,false],
-        hint:tr("Only the crew branch checks suspension."),
-        win:tr("Group the alternatives: (vip || crew) && !suspended.")
+        id:"logic-either",topic:"logical-operators",name:tr("Challenge"),title:tr("Backup beacon"),
+        intro:tr("Light the beacon if either panel has power. || means at least one is true."),
+        ...statementTask(["solar","battery"],"lit","const lit = solar && battery;"),
+        tests:[[[false,true],true],[[true,false],true],[[true,true],true],[[false,false],false]],
+        hint:tr("Try the battery alone. Which operator still lets power through?"),
+        win:tr("Both sources work together, too. Only two failures switch the light off.")
       },
       {
-        id:"logic-probe",topic:"logical-operators",name:tr("Test design"),title:tr("Two flags, two blind spots"),
-        intro:tr("Each pair shows paid, then verified. Both must be true. Find two cases that expose implementations checking only one flag."),
-        interact:bugRadar,inputs:[[true,true],[false,false],[true,false],[false,true]],budget:2,
-        expected:([paid,verified])=>paid&&verified,bugs:[["paid",([p])=>p],["verified",([,v])=>v]],
-        hint:tr("Make the flags disagree in both directions."),
-        win:tr("Testing only matching flags would miss both defects.")
+        id:"logic-probe",topic:"logical-operators",name:tr("Test design"),title:tr("False alarm"),
+        intro:tr("Launch only when ready and not jammed. ! flips true to false and back."),
+        ...statementTask(["ready","jammed"],"launch","const launch = ready && jammed;"),
+        tests:[[[true,true],false],[[true,false],true],[[false,false],false],[[false,true],false]],
+        hint:tr("Keep ready as it is. Reverse only jammed."),
+        win:tr("Changing only jammed exposed the reversed sensor.")
       },
       {
         id:"logic-default",topic:"nullish-coalescing-operator",name:tr("Review AI code"),title:tr("The vanishing zero"),
-        intro:tr("A courier quotes $0 for pickup. The AI used ||, which replaces zero as well as missing values. Use ?? to apply the $7 fallback only for null or undefined. Which line preserves free pickup?"),
-        sample:"const quote = 0;\nconst fee = quote || 7;",
-        options:["const fee = quote || 7;","const fee = quote ?? 7;","const fee = 7 ?? quote;"],
-        answer:1,misses:[tr("Zero is falsy, so || selects 7."),"",tr("The left side already has a value: 7.")],
-        hint:tr("Put the value being checked to the left of ??."),
+        intro:tr("Keep free pickup at $0. Use ?? to charge $7 only when the quote is null or undefined."),
+        ...statementTask(["quote"],"fee","const fee = quote || 7;"),
+        tests:[[[0],0],[[null],7],[[undefined],7],[[4],4]],
+        hint:tr("Zero is falsy, so || selects 7."),
         win:tr("Test zero separately from a missing price. They represent different business decisions.")
       },
       {
         id:"logic-access",topic:"logical-operators",name:tr("Practice"),title:tr("Incident 05 · Boarding pass"),
-        intro:tr("Declare board. A passenger needs a ticket or a crew badge. A blocked passenger must never board, even if both credentials are present."),
+        intro:tr("Allow a ticket or a badge. If blocked is true, always deny boarding."),
         ...statementTask(["ticket","badge","blocked"],"board","const board = ticket || badge && !blocked;"),
         tests:[[[true,false,true],false],[[false,true,false],true],[[false,false,false],false],[[true,true,true],false],[[true,false,false],true],[[false,true,true],false],[[true,true,false],true],[[false,false,true],false]],
         hint:tr("Put the alternatives in parentheses. Apply the block to the entire group."),

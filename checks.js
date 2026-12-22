@@ -42,7 +42,7 @@ function shuffled(items) {
 function showCheckNotice() {
   const el = $("checkNotice");
   const c = journal?.entries[current]?.check;
-  el.hidden = !needsCheck(current) && !c;
+  el.hidden = released(current) ? !c?.attempts : !needsCheck(current) && !c;
   el.replaceChildren();
   if (needsCheck(current)) el.append(node("b",worldAt(current).robotZone!==undefined ?
     tr("Boss · Three trials after this repair") : tr("Knowledge check required · 3/3 before completion")));

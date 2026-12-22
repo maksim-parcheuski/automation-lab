@@ -208,11 +208,30 @@ const walkthroughs = {
   }
 };
 
+function openGuide(section) {
+  const dialog = $("lessonGuide");
+  for (const button of $("guideSections").children) {
+    const id = button.getAttribute("aria-controls");
+    button.setAttribute("aria-pressed",id===section);
+    $(id).hidden = id!==section;
+    if (id===section) $("guideTitle").textContent = button.textContent;
+  }
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
 function renderWalkthrough(world) {
   const panel = $("walkthrough");
   const lesson = walkthroughs[world.ids[0]];
   panel.replaceChildren();
-  panel.open = false;
+  $("soloPanel").replaceChildren();
+  $("casePanel").replaceChildren();
+  $("showCases").hidden = world.robotZone===undefined;
+  for (const button of $("guideSections").children) {
+    const id = button.getAttribute("aria-controls");
+    button.hidden = id==="soloPanel" ? !lesson?.practice : id==="casePanel" && $("showCases").hidden;
+    button.onclick = ()=>openGuide(id);
+  }
   panel.hidden = !lesson;
   if (!lesson) return;
   const inputs = node("div");
@@ -257,14 +276,14 @@ function renderWalkthrough(world) {
     });
     inputs.append(button);
   });
-  panel.append(node("summary",`${tr("Step through")} · ${lesson.title}`),node("p",lesson.theory),node("small",tr("Choose an input. Predict the next change before stepping.")),inputs,code,state,buttons,node("p",lesson.question));
-  if (lesson.practice) panel.append(independentPractice(lesson.practice));
+  panel.append(node("b",lesson.title),node("p",lesson.theory),node("small",tr("Choose an input. Predict the next change before stepping.")),inputs,code,state,buttons,node("p",lesson.question));
+  if (lesson.practice) $("soloPanel").append(independentPractice(lesson.practice));
   inputs.firstElementChild.click();
 }
 
 let practiceRun;
 function independentPractice(game) {
-  const box = node("details");
+  const box = node("div");
   const input = node("textarea");
   input.rows = 5;
   input.spellcheck = false;
@@ -296,7 +315,7 @@ function independentPractice(game) {
     }
   });
   input.oninput = ()=>{result.textContent = "";};
-  box.append(node("summary",tr("Independent practice")),node("p",game.prompt),node("pre",label(...game.tests[0])),
+  box.append(node("p",game.prompt),node("pre",label(...game.tests[0])),
     node("small",tr("One example is visible. Other cases reveal the first failure. This scratchpad does not save or award stars.")),input,run,result);
   return box;
 }

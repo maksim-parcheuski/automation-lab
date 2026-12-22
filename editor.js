@@ -166,7 +166,7 @@ function studio(game) {
       await cacheWrites;
       if (revision!==draftRevision) return;
       if (cacheFailure) throw cacheFailure;
-      note.textContent = input.value === game.starter ? tr("Starter code") : tr("The code is saved in the browser");
+      note.textContent = input.value === game.starter ? tr("Starter code") : tr("Saved");
     } catch (error) {
       note.textContent = `${tr("Code not saved")}: ${error.message}`;
     }
@@ -211,9 +211,10 @@ function studio(game) {
   const rows = game.tests.map(([arg,expected])=>node("div",caseLabel(arg,expected)));
   if (game.extraCase) rows.push(node("div"));
   const field = worldAt(game.id)?.robotZone!==undefined ? trainingField(game,input) : null;
-  for (const row of rows) {
+  for (const [i,row] of rows.entries()) {
     row.className = "case";
-    (field?.cases ?? scene).append(row);
+    if (field) field.addCase(row,i);
+    else scene.append(row);
   }
   function clearResults() {
     for (const row of rows) row.querySelector("span")?.remove();
@@ -256,7 +257,7 @@ function studio(game) {
       if (checks.every(Boolean)) win();
       else {
         const failed = results.findIndex(result => Object.hasOwn(result,"error"));
-        $("feedback").textContent = failed < 0 ? field ? field.message() : tr("Compare the function response with the expected result in the marked lines.") :
+        $("feedback").textContent = failed < 0 ? field ? tr("Check the failed input in Test cases.") : tr("Compare the function response with the expected result in the marked lines.") :
           `${tr("A challenge")} №${failed+1} ${tr("ended in error")}. ${results[failed].error.slice(0,160)}`;
       }
     } catch (error) {

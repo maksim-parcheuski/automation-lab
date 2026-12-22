@@ -794,7 +794,7 @@ test("every English UI and lesson string has both translations",()=>{
     if (file==="translations.js") continue;
     for (const [,literal] of read(file).matchAll(/\btr\(("(?:[^"\\]|\\.)*")\)/g)) keys.push(JSON.parse(literal));
   }
-  for (const planet of vm.runInContext("corePlanets.slice(0,4)",context)) {
+  for (const planet of vm.runInContext("corePlanets.filter(p=>p.robotZone!==undefined)",context)) {
     for (const game of planet.items) keys.push(game.title,game.intro,game.hint,game.win);
     for (const trial of vm.runInContext("escapeTrials",context)(planet.robotZone,0)) keys.push(trial.intro);
   }
@@ -882,7 +882,8 @@ test("robot battles reject broken starters and accept general repairs on changin
     ["let energy=spare;","const backup=signal; signal=0;","const kept=left; left=right; right=kept;"],
     ["const energy=Number(raw);","const kind=typeof signal;","const energy=Number(main)+Number(spare);"],
     ["const share=(red+blue)/2;","const energy=cells%6;","const total=(steps*2+boxes*3)*(100-off)/100;"],
-    ["const open=pass===key;","const open=Number(speed)<Number(limit);","const open=charge>=min;"]
+    ["const open=pass===key;","const open=Number(speed)<Number(limit);","const open=charge>=min;"],
+    ["const send=power&&!muted;","const wait=delay??backup;","const accept=!jammed&&(beacon||flare);"]
   ];
   for (const [zone,solutions] of repairs.entries()) {
     for (const seed of [0,1,2,3,79]) {
@@ -895,7 +896,7 @@ test("robot battles reject broken starters and accept general repairs on changin
       }
     }
   }
-  for (const {id} of course.lessons) assert.equal(released(id),/^(memory|types|math|compare)-/.test(id),id);
+  for (const {id} of course.lessons) assert.equal(released(id),/^(memory|types|math|compare|logic)-/.test(id),id);
 });
 
 test("flight log keeps changed comments first and distinguishes reopened SOS",()=>{
@@ -1083,6 +1084,10 @@ test("core projects expose the original bugs and accept general fixes on fresh i
     ["types-checkout","const total = Number(price) + Number(shipping);"],
     ["math-bill","const total = price * units * (100 - off) / 100 + fee;"],
     ["compare-stock","const available = Number(left) >= Number(requested);"],
+    ["logic-both","const open = east && west;"],
+    ["logic-either","const lit = solar || battery;"],
+    ["logic-probe","const launch = ready && !jammed;"],
+    ["logic-default","const fee = quote ?? 7;"],
     ["logic-access","const board = !blocked && (ticket || badge);"],
     ["branch-refund","const refund = cancelled ? 80 : hours>=8 ? 40 : hours>=2 ? 10 : 0;"],
     ["loop-count","const shipped = n - Math.floor(n/3);"],
