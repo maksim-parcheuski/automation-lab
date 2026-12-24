@@ -1,5 +1,22 @@
 "use strict";
 
+function blackoutTask(task,charge,backup,restore) {
+  const reset = tr("Call blackout() exactly once.");
+  return {...task,wrap:code=>`function solve([initial]) {
+    let ${charge} = initial, resets = 0;
+    const blackout = () => { resets++; ${charge} = 0; };
+    const copy = (() => {
+      ${code}
+      return ${backup};
+    })();
+    if (resets !== 1) throw new Error(${JSON.stringify(reset)});
+    return copy === initial && ${charge} === ${restore ? "initial" : "0"} ? initial : 0;
+  }`,stepWrap:code=>`function solve([${charge}]) {
+    const blackout = () => { ${charge} = 0; };
+    ${code}
+  }`};
+}
+
 const corePlanets = [
   {
     title:tr("Memory"),icon:"◫",guide:"Grammar_and_types",
@@ -10,8 +27,8 @@ const corePlanets = [
         [],"energy","let energy = 2;",[[[],4]],"Count the gaps, not the tiles.","The robot read energy and took exactly four steps."),
       robotTask("memory-predict","variables","Plug in the spare","The dock supplies a different spare battery on each run. Replace the zero on line 2 with the name of that input.",
         ["spare"],"energy","let energy = 1;\nenergy = 0;",[[[4],4],[[2],2],[[3],3]],"Read the right side of = first. Then replace the old energy.","With let you can change the value without declaring it twice."),
-      robotTask("memory-review","variables","Blackout","AI saved the battery after the blackout. Move the const line so saved remembers the original charge. Step through to watch both values.",
-        ["energy"],"energy","energy = 0;\nconst saved = energy;\nenergy = saved;",[[[4],4],[[3],3],[[1],1]],"Capture the starting state before the action under test.","The backup survives the blackout. A copied number is not a live link."),
+      blackoutTask(robotTask("memory-review","variables","Blackout","blackout() resets energy to zero. Save energy in saved before the call, then restore it.",
+        ["energy"],"energy","blackout();\nconst saved = energy;\nenergy = saved;",[[[4],4],[[3],3],[[1],1]],"Capture the starting state before the action under test.","The backup survives the blackout. A copied number is not a live link."),"energy","saved",true),
       {
         id:"memory-swap",topic:"variables",name:tr("Practice"),title:tr("Incident 01 · Swapped parcels"),
         intro:tr("Swap left and right without losing either ID. The IDs change on each flight."),

@@ -1,0 +1,13 @@
+{
+  "name": "playwright-practice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node shop/server.js",
+    "test": "playwright test",
+    "grade": "node grade.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

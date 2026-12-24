@@ -4,7 +4,9 @@ const key = profileKey("qa-evolution:lab:v4");
 const byId = new Map(lessons.map(game => [game.id,game]));
 const worldAt = id => worlds.find(world => world.ids.includes(id));
 // Gate launches, not the catalog: old saves and captain reports still reference all worlds.
-const released = id => worldAt(id)?.robotZone!==undefined;
+const releasedIds = worlds.filter(world=>world.robotZone!==undefined).flatMap(world=>world.ids);
+const released = id => releasedIds.includes(id);
+const releasedBadges = badges.filter(([id])=>released(id));
 const comingSoon = "Coming soon";
 function missionAction(id,label,handler) {
   const button = action(released(id) ? label : `${label} · ${comingSoon}`,handler);
@@ -14,6 +16,10 @@ function missionAction(id,label,handler) {
 const cleared = new Set();
 const lastKey = profileKey("qa-evolution:last");
 const done = id => cleared.has(id);
+function progressLabel(ids,passed=done) {
+  const available = ids.filter(released);
+  return available.length ? `${available.filter(passed).length}/${available.length}` : comingSoon;
+}
 function prerequisite(id) {
   const world = worldAt(id);
   const previous = world.ids[world.ids.indexOf(id)-1];

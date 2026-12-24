@@ -135,7 +135,7 @@ function lessonLink(id) {
   const required = prerequisite(id);
   link.disabled = !released(id) || !!required;
   link.textContent = `${done(id) ? "✓" : required ? tr("Locked ·") : "→"} ${byId.get(id).title}`;
-  if (required) link.title = `${tr("First")}: ${byId.get(required).title}`;
+  if (required && released(id)) link.title = `${tr("First")}: ${byId.get(required).title}`;
   if (!released(id)) link.textContent = `${comingSoon} · ${byId.get(id).title}`;
   link.onclick = () => openGame(id);
   return link;
@@ -195,7 +195,7 @@ function renderCorePlan() {
     overview.dataset.stage = ids[0];
     overview.open = expanded.has(ids[0]);
     const grid = node("div");
-    overview.append(node("summary",`${stageIndex+1}. ${title} · ${ids.some(released) ? `${ids.filter(done).length}/${ids.length}` : comingSoon}`),grid);
+    overview.append(node("summary",`${stageIndex+1}. ${title} · ${progressLabel(ids)}`),grid);
     for (const [index,planet] of planets.entries()) {
       const card = stageCard(planet,index,title,ids);
       if (planet===next) panel.prepend(card);
@@ -224,7 +224,7 @@ function stageCard(planet,index,title,ids) {
   start.textContent = !released(first) ? comingSoon : start.disabled ? `${tr("First")}: ${worldAt(preparation || prerequisite(first)).title}` :
     `${count===planet.ids.length ? tr("✓ Replay") : count ? tr("Continue") : tr("Start")} →`;
   const steps = node("details");
-  steps.append(node("summary",`${tr("Practice")} · ${count}/${planet.ids.length}`));
+  steps.append(node("summary",`${tr("Practice")} · ${progressLabel(planet.ids)}`));
   for (const id of planet.ids) steps.append(link(id));
   const story = robotStories[planet.robotZone];
   if (story) card.append(node("small",`${story.relic} ${story.name}`),node("p",story.story));
@@ -248,7 +248,7 @@ function showCourse(track = "js") {
     return;
   }
   const world = worlds.find(w=>w.track===track);
-  $("coverage").textContent = `${world.description} · ${released(world.ids[0]) ? `${world.ids.filter(done).length}/${world.ids.length}` : comingSoon}`;
+  $("coverage").textContent = `${world.description} · ${progressLabel(world.ids)}`;
   for (const id of world.ids) {
     const game = byId.get(id);
     const row = document.createElement("div");
@@ -276,16 +276,16 @@ function renderCourse() {
   const status = $("status").value;
   const format = $("format").value;
   const inFormat = id => !format || lessonFormat(id) === format;
-  const covered = topics.filter(t => t.ids.length);
-  const finished = covered.filter(t => t.ids.every(done));
-  $("coverage").textContent = `${tr("Sections")}: ${curriculum.length} · ${tr("Topics on")} javascript.info: ${topics.length} · ${tr("Completed")}: ${finished.length}/${covered.length}`;
+  const covered = topics.filter(t => t.ids.some(released));
+  const finished = covered.filter(t => t.ids.filter(released).every(done));
+  $("coverage").textContent = `${tr("Sections")}: ${new Set(covered.map(t=>t.section)).size} · ${tr("Topics on")} javascript.info: ${covered.length} · ${tr("Completed")}: ${finished.length}/${covered.length}`;
   $("sections").replaceChildren();
   for (const [section] of curriculum) {
     const matches = topics.filter(t => t.section === section &&
       `${section} ${t.title} ${t.slug} ${t.ids.map(id=>byId.get(id).title).join(" ")}`.toLowerCase().includes(search) &&
       (!depth || depth === t.level) &&
-      (!format || t.ids.some(inFormat)) &&
-      (!status || (status === tr("Completed") ? finished.includes(t) : !finished.includes(t))));
+      (!format || t.ids.some(id=>released(id) && inFormat(id))) &&
+      (!status || (covered.includes(t) && (status === tr("Completed") ? finished.includes(t) : !finished.includes(t)))));
     if (!matches.length) continue;
     const group = document.createElement("details");
     group.dataset.section = section;
@@ -293,15 +293,15 @@ function renderCourse() {
     const heading = document.createElement("summary");
     heading.textContent = section;
     const tally = document.createElement("span");
-    tally.textContent = `${matches.filter(t=>finished.includes(t)).length}/${matches.length}`;
+    const available = matches.filter(t=>covered.includes(t));
+    tally.textContent = available.length ? `${available.filter(t=>finished.includes(t)).length}/${available.length}` : comingSoon;
     heading.append(tally);
     group.append(heading);
     for (const topic of matches) {
       const row = document.createElement("div");
       row.className = "topic";
       const tag = document.createElement("small");
-      const count = topic.ids.filter(done).length;
-      tag.textContent = `${topic.level} · ${topic.ids.length ? `${tr("Practice")} ${count}/${topic.ids.length}` : tr("In the plan")}`;
+      tag.textContent = `${topic.level} · ${covered.includes(topic) ? `${tr("Practice")} ${progressLabel(topic.ids)}` : comingSoon}`;
       if (finished.includes(topic)) tag.className = "success";
       row.append(article(topic),tag);
       const practice = document.createElement("div");

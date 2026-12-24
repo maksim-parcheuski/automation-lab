@@ -2,26 +2,26 @@
 
 addWorkshop({
   track:"browser",title:tr("Browser and Playwright"),icon:"▣",badge:tr("Browser pilot"),
-  description:tr("What to Automate Through UI, what to check differently"),
+  description:tr("What to test through the UI and what to check elsewhere"),
   guide:"https://playwright.dev/docs/",
-  example:tr("Determine what the user should see, how to reproduce the condition and on which defect the test should fall. Examples Playwright In this world, a simulator, not a test runner."),
+  example:tr("Decide what users should see, how to reproduce the scenario and which bug should make the test fail. This world simulates Playwright without running it."),
   items:[
     {
-      topic:"pw-scope",name:tr("Boundaries"),title:tr("Browser or non-browser?"),doc:"best-practices",interact:scopeGame,
-      lesson:tr("Direct action on the page, special API browser and verification outside of it."),
+      topic:"pw-scope",name:tr("Boundaries"),title:tr("Inside or outside the browser?"),doc:"best-practices",interact:scopeGame,
+      lesson:tr("Distinguish page interactions, browser APIs and checks that require other tools."),
       intro:tr("Sort six tasks into three groups: HTML interactions, dedicated Playwright APIs, and actions the browser cannot perform alone."),
-      hint:tr("Tab, download and dialogue are not elements HTML. System settings and subjective sensations require other tools."),
-      win:tr("Playwright Manages browser pages and events. It is not a substitute for desktop management or human convenience assessment.")
+      hint:tr("Tabs, downloads and native dialogs aren't HTML elements. System settings need other tools, and usability needs human judgment."),
+      win:tr("Playwright controls browser pages and events. It can't replace desktop automation or tell you whether people find a page easy to use.")
     },
     {
       topic:"pw-priority",name:tr("Choice"),title:tr("One test before release"),doc:"best-practices",
-      lesson:tr("For UI Choose an important repeatable path with an observable result."),
-      intro:tr("For each release there is time for one browser test. What will give the most useful signal?"),
-      sample:tr("1. Addition to the basket\n2. Everyone 500 discounting\n3. How pleasant is the design"),
-      options:[tr("Check all discounts through UI"),tr("Add the item and check the name and quantity in the cart"),tr("Ask for a screenshot to appreciate the beauty")],answer:1,
-      misses:[tr("The matrix of calculations is faster to check at the level of the function or API. Through UI Leave a few key examples."),"",tr("Screenshot comparison finds changes, but doesn't decide whether the interface is user-friendly.")],
+      lesson:tr("Choose an important, repeatable user journey with an observable result."),
+      intro:tr("You have time for one browser test before release. Which one gives the most useful feedback?"),
+      sample:tr("1. Add an item to the cart\n2. Check all 500 discount combinations\n3. Judge the design's appeal"),
+      options:[tr("Check every discount through the UI"),tr("Add the item and check the name and quantity in the cart"),tr("Use a screenshot to judge the design's appeal")],answer:1,
+      misses:[tr("Check discount combinations faster at the function or API level. Keep a few key examples for the UI."),"",tr("Screenshot comparison finds changes, but doesn't decide whether the interface is user-friendly.")],
       hint:tr("You need a real user path that can be verified."),
-      win:tr("Checking through UI Complements quick logic tests rather than repeating all combinations.")
+      win:tr("UI tests complement faster logic tests. They don't need to repeat every combination.")
     },
     {
       topic:"pw-locator",name:tr("Locator"),title:tr("Survive the redesign"),doc:"locators",interact:locatorGame,
@@ -31,119 +31,119 @@ addWorkshop({
       win:tr("Your locator matched exactly one Save button in each form. If several buttons share a name, narrow the search to the relevant form first.")
     },
     {
-      topic:"pw-action",name:tr("Click"),title:tr("There's a button, no click"),doc:"actionability",
-      lesson:tr("Before the usual click Playwright expects the element to be available for interaction."),
-      intro:tr("At boot time, the button closes the indicator. AI proposes force: true. What to do to check the user script?"),
+      topic:"pw-action",name:tr("Click"),title:tr("A visible button that won't click"),doc:"actionability",
+      lesson:tr("Before a normal click, Playwright checks whether the element can receive the action."),
+      intro:tr("A loading indicator covers the button. An AI suggests force: true. How can you test the real user interaction?"),
       sample:`// ${tr("The button is visible, but it's blocked")}
 await save.click({ force: true });`,
-      options:[tr("Leave force all-test"),tr("Call in click through JavaScript user-generated"),tr("Normal click, Then check the result; at timeout, examine the overlap")],answer:2,
-      misses:[tr("Forced action disables part of checks and can hide a problem with click availability."),tr("Programmatically sending an event does not prove that the user is able to press the button.")],
-      hint:tr("The usual click checks including the possibility of receiving an event."),
-      win:tr("Clicking on the available item does not prove preservation. We need a separate check on the results.")
+      options:[tr("Use force for every click in the test"),tr("Trigger a click with JavaScript instead of a user action"),tr("Click normally and check the result. If the click times out, inspect the overlay.")],answer:2,
+      misses:[tr("Forcing the click skips some checks and can hide a blocked button."),tr("Programmatically sending an event does not prove that the user is able to press the button.")],
+      hint:tr("A normal click checks whether the button can receive pointer events."),
+      win:tr("A successful click doesn't prove that the changes were saved. Check the result separately.")
     },
     {
-      topic:"pw-wait",name:tr("Waiting"),title:tr("Catch a slow answer"),doc:"test-assertions",interact:waitGame,
-      lesson:tr("Repeated testing waits for the desired state within the timeout, not a fixed number of seconds."),
-      intro:tr("Two answers: 200 and 1200 ms. Comparison of strategies on an accelerated model. You need one that succeeds in both cases and does not expect too much."),
-      hint:tr("Check the text before it appears. In the model, the waiting limit — 2000 miss."),
-      win:tr("toHaveText repeat the test before success or timeout. The scale shows the model, not the exact intervals of the survey Playwright.")
+      topic:"pw-wait",name:tr("Waiting"),title:tr("Wait for a slow response"),doc:"test-assertions",interact:waitGame,
+      lesson:tr("A retrying assertion waits for the expected state up to a timeout instead of sleeping for a fixed duration."),
+      intro:tr("Compare strategies for simulated responses that take 200 ms and 1200 ms. Find one that passes in both cases without unnecessary waiting."),
+      hint:tr("Wait for the expected text to appear. The simulator allows up to 2000 ms."),
+      win:tr("toHaveText retries until the assertion passes or times out. This timeline is illustrative, not Playwright's exact polling schedule.")
     },
     {
-      topic:"pw-dialog",name:tr("Dialogue"),title:tr("Where did the confirmation disappear?"),doc:"dialogs",
-      lesson:tr("Built-in confirm — event dialog, (a) the modal window of HTML — page."),
-      intro:tr("Removal in the test list causes window.confirm. We need to confirm the action. How to Prepare for the Click?"),
+      topic:"pw-dialog",name:tr("Dialog"),title:tr("Where did the confirmation disappear?"),doc:"dialogs",
+      lesson:tr("A native confirm triggers a dialog event. An HTML modal is part of the page."),
+      intro:tr("Deleting a list item opens window.confirm. How should you prepare to accept it before clicking Delete?"),
       sample:`// ${tr("install the handler here")}
 await remove.click();`,
       options:["page.once('dialog', d => d.accept());","await page.getByText('OK').click();","page.once('dialog', d => console.log(d.message()));"],answer:0,
-      misses:["",tr("Browser button confirm not-in DOM page."),tr("If you sign up but don’t accept or reject the dialogue, the action will hang.")],
-      hint:tr("The processor must complete the dialogue. No handler Playwright by default rejects it."),
-      win:tr("Subscription is placed before action. For HTML-Modals, on the contrary, will suit the page locators.")
+      misses:["",tr("The native confirmation button isn't part of the page DOM."),tr("If you register a handler but don't accept or dismiss the dialog, the action stalls.")],
+      hint:tr("Your handler must resolve the dialog. Without a handler, Playwright dismisses it by default."),
+      win:tr("Register the handler before the action. For an HTML modal, use page locators instead.")
     },
     {
-      topic:"pw-files",name:tr("Files"),title:tr("Choose a picture without an OS window"),doc:"input#upload-files",
-      lesson:tr("Download the test files through setInputFiles, Not through the system file selection window."),
-      intro:tr("There's a page on it input type=file. You need to download a test avatar and check that there is a preview."),
+      topic:"pw-files",name:tr("Files"),title:tr("Choose a picture without opening the file picker"),doc:"input#upload-files",
+      lesson:tr("Upload test files with setInputFiles instead of interacting with the operating system's file picker."),
+      intro:tr("The page has a file input. Upload a test avatar and check that a preview appears."),
       sample:`<label>${tr("Avatar")}
   <input type="file">
 </label>`,
-      options:[tr("Find the \"Open\" button in the OS window through page"),tr("Record the path by method fill()"),tr("await page.getByLabel('Avatar').setInputFiles('avatar.png');")],answer:2,
-      misses:[tr("The system window does not have page locators."),tr("The file field is not a normal text input field.")],
-      hint:tr("For input type=file at Playwright there's a separate method."),
-      win:tr("setInputFiles specifies. Check the preview separately. There is an event for dynamic choice filechooser.")
+      options:[tr("Use a page locator to find Open in the system file picker"),tr("Enter the path with fill()"),tr("await page.getByLabel('Avatar').setInputFiles('avatar.png');")],answer:2,
+      misses:[tr("Page locators can't reach the system file picker."),tr("The file field is not a normal text input field.")],
+      hint:tr("Playwright has a dedicated method for file inputs."),
+      win:tr("setInputFiles sets the file. Verify the preview separately. For dynamically created file inputs, listen for filechooser.")
     },
     {
-      topic:"pw-frame",name:tr("Investment"),title:tr("The button behind the box"),doc:"frames",
-      lesson:tr("Ugh iframe separate document. Use it to work inside it frameLocator."),
-      intro:tr("In the learning widget inside iframe button Play. The same text appears in an external document. How to click inside the widget?"),
+      topic:"pw-frame",name:tr("Frames"),title:tr("A button inside a frame"),doc:"frames",
+      lesson:tr("An iframe has a separate document. Use frameLocator to work inside it."),
+      intro:tr("Both the main page and the widget in an iframe have a Play button. How do you click the one inside the widget?"),
       sample:`<button>Play</button>
 <iframe title="Player">…</iframe>`,
       options:["page.getByText('Play').first()","page.frameLocator('iframe').getByRole('button', {name:'Play'})","page.locator('iframe button')"],answer:1,
-      misses:[tr("So you'll choose the outer button."),"",tr("CSS-Descendant selector does not go into the document iframe.")],
-      hint:tr("First enter the document, then the element."),
-      win:tr("The resulting locator can be called click(). Himself iframe contents iframe — searchable.")
+      misses:[tr("That selects the outer button."),"",tr("A CSS descendant selector doesn't cross into an iframe's document.")],
+      hint:tr("Locate the frame first, then the element inside it."),
+      win:tr("frameLocator scopes the search to the iframe's document. Call click() on the button locator.")
     },
     {
       topic:"pw-tabs",name:tr("Tabs"),title:tr("Don't miss the new tab"),doc:"pages#handling-popups",
-      lesson:tr("Event popup You need to start waiting for the action that opens the tab."),
-      intro:tr("The link opens a new tab. Collect three lines so you don’t miss the event or block the click."),
+      lesson:tr("Start listening for the popup event before the action that opens the tab."),
+      intro:tr("Put three lines in order so you catch the popup event without blocking the click that triggers it."),
       sample:`A  await link.click();
 B  const tab = await pending;
 C  const pending = page.waitForEvent('popup');`,
       options:["A → C → B","C → B → A","C → A → B"],answer:2,
-      misses:[tr("A quick tab can appear before a subscription."),tr("You wait for the tab to the click that should open it.")],
-      hint:tr("Create Promise, Click, then wait for the result."),
-      win:tr("Separate facility Page allows you to check the contents of the tab. A similar order is applied to the event download.")
+      misses:[tr("A fast popup can open before you start listening."),tr("You're waiting for the tab before the click that opens it.")],
+      hint:tr("Create the promise, click the link, then await the promise."),
+      win:tr("The new Page lets you check the tab's contents. Use the same sequence for download events.")
     },
     {
-      topic:"pw-network",name:tr("Substitution"),title:tr("What the green test proved?"),doc:"mock",
-      lesson:tr("Switching the response helps to check the response UI, It does not prove the validity of the real service."),
-      intro:tr("The test substituted the response of the catalog and saw the product on the screen. Which conclusion is justified?"),
+      topic:"pw-network",name:tr("Mock response"),title:tr("What did the passing test prove?"),doc:"mock",
+      lesson:tr("Mocking a response tests the UI's reaction, not the real service."),
+      intro:tr("A test mocked the catalog response and found the product on screen. Which conclusion does that support?"),
       sample:`await page.route('**/catalog', route =>
   route.fulfill({json: [{name: '${tr("Cube")}'}]})
 );
-// ${tr("On the page appeared \"Cube\"")}»`,
-      options:[tr("UI showed the product from the prepared answer"),tr("This catalogue responds correctly"),tr("The goods are definitely in the database")],answer:0,
-      misses:["",tr("The real answer in this test has been replaced."),tr("The base wasn't here.")],
-      hint:tr("Distinguish what actually happened from what the test did."),
-      win:tr("To test integration, a separate scenario is needed without this substitution, in a controlled environment.")
+// ${tr("The page showed \"Cube\"")}»`,
+      options:[tr("The UI displayed the product from the mock response"),tr("The real catalog service responds correctly"),tr("The product is definitely in the database")],answer:0,
+      misses:["",tr("The mock replaced the real service response."),tr("This test didn't query the database.")],
+      hint:tr("Separate what the test observed from what it supplied."),
+      win:tr("Test the integration separately in a controlled environment without this mock.")
     },
     {
-      topic:"pw-privacy",name:tr("Boundaries"),title:tr("Checking without real payment"),doc:"best-practices#avoid-testing-third-party-dependencies",
-      lesson:tr("Real write-offs, other people's services and checks of the presence of a person should not be included in the usual UI-run-through."),
-      intro:tr("V checkout there is a third-party payment and CAPTCHA. How to Statistically Check Processing Successful and Rejected Payments?"),
+      topic:"pw-privacy",name:tr("Boundaries"),title:tr("Test checkout without real payments"),doc:"best-practices#avoid-testing-third-party-dependencies",
+      lesson:tr("Keep real charges, external services and human verification out of routine UI tests."),
+      intro:tr("Checkout uses a payment provider and CAPTCHA. How can you reliably test approved and declined payments?"),
       sample:tr("Purpose: The reaction of our store\nConditions: No real purchases\nData: Test only"),
-      options:[tr("Make a purchase with a real card at each launch"),tr("Use the provider’s test environment and official test mode CAPTCHA"),tr("Skip the checkout and always consider the order successful")],answer:1,
-      misses:[tr("So there are real write-offs and dependence on someone else's system."),"",tr("That way we won't know anything about processing a refusal.")],
-      hint:tr("For UI The answers can be modeled separately. Integration is checked with a validated test service."),
+      options:[tr("Pay with a real card on every run"),tr("Use the provider's test environment and the official CAPTCHA test mode"),tr("Skip the checkout and always consider the order successful")],answer:1,
+      misses:[tr("That creates real charges and depends on an external service."),"",tr("That won't tell you how the store handles a declined payment.")],
+      hint:tr("Simulate responses in UI tests. Check the integration separately with an approved test service."),
       win:tr("Check your own product in a permitted environment. Do not attempt to circumvent protection or make real payments.")
     },
     {
-      topic:"pw-device",name:tr("The device"),title:tr("Emulator isn't a phone"),doc:"emulation",
+      topic:"pw-device",name:tr("Device"),title:tr("Emulation isn't a real phone"),doc:"emulation",
       lesson:tr("Emulation changes browser settings, but does not turn a computer into a physical device."),
-      intro:tr("V Playwright a mobile device profile is selected. The menu opens. What can you guarantee?"),
+      intro:tr("You select a mobile device profile in Playwright and the menu opens. What can you conclude?"),
       sample:tr("Narrow viewport · touch · mobile UA\nThe Menu button opened the list"),
-      options:[tr("The menu works in a verified browser configuration"),tr("The menu is convenient for all users"),tr("Everything works on any real phone")],answer:0,
-      misses:["",tr("Convenience Requires Evaluation by People."),tr("Emulation does not reproduce the entire hardware and system environment.")],
-      hint:tr("Formulate a conclusion only for the environment that is really tested."),
-      win:tr("Emulation is useful for adaptive layout. Physical keyboard, system scripts and device performance check separately.")
+      options:[tr("The menu opens in the tested browser configuration"),tr("The menu is convenient for all users"),tr("Everything works on any real phone")],answer:0,
+      misses:["",tr("Usability requires human judgment."),tr("Emulation does not reproduce the entire hardware and system environment.")],
+      hint:tr("Limit your conclusion to the environment you tested."),
+      win:tr("Emulation helps test responsive layouts. Check hardware, system interactions and performance separately on real devices.")
     },
     {
-      topic:"pw-final",name:tr("Final challenge"),title:tr("Green test, broken basket"),doc:"test-assertions",interact:assertionGame,
-      lesson:tr("A good test runs on the correct version and detects a specific regression."),
-      intro:tr("A single click must add exactly one product. Choose a check that will miss the correct version and notice both bugs."),
+      topic:"pw-final",name:tr("Final challenge"),title:tr("Passing test, broken cart"),doc:"test-assertions",interact:assertionGame,
+      lesson:tr("A useful test passes on the correct version and fails on a specific regression."),
+      intro:tr("One click should add exactly one item. Choose an assertion that passes on the correct version and catches both bugs."),
       hint:tr("The button and the counter are always visible. Check the exact number after the click."),
-      win:tr("You checked the test itself on three versions. At the meeting, explain why one green run is not enough.")
+      win:tr("You tested your assertion against three versions. Explain why one passing run isn't enough.")
     }
   ]
 });
 
 function scopeGame() {
   const cases = [
-    [tr("Fill in the \"Name\" field in HTML-shape"),0,tr("getByLabel('Name').fill('mia') It works with the field on the page.")],
-    [tr("Accept window.confirm"),1,tr("It's an event dialog, not a button HTML.")],
-    [tr("Press the button in the OS settings"),2,tr("We need the tools to automate the OS itself.")],
-    [tr("Check the basket text"),0,tr("Text available to locator and verification toHaveText.")],
-    [tr("Get a downloaded file"),1,tr("Sign up for the event download click-through.")],
+    [tr("Fill in the Name field on an HTML form"),0,tr("getByLabel('Name').fill('mia') interacts with a field on the page.")],
+    [tr("Accept window.confirm"),1,tr("This is a dialog event, not an HTML button.")],
+    [tr("Press the button in the OS settings"),2,tr("This requires a tool that can automate the operating system.")],
+    [tr("Check the cart text"),0,tr("Use a locator and the toHaveText assertion.")],
+    [tr("Get a downloaded file"),1,tr("Start listening for the download event before clicking.")],
     [tr("Find out if the text is clear to the new user"),2,tr("You need to watch people, not just compare the text.")]
   ];
   const question = document.createElement("div");
@@ -160,7 +160,7 @@ function scopeGame() {
     lock(false);
     go.disabled = true;
   }
-  [tr("Page · HTML"),tr("API · browser event"),tr("Otherwise · off-browser")].forEach((label,i)=>{
+  [tr("Page · HTML"),tr("API · browser event"),tr("Outside the browser")].forEach((label,i)=>{
     const button = document.createElement("button");
     button.textContent = label;
     button.onclick = () => {
@@ -173,13 +173,13 @@ function scopeGame() {
     };
     choices.append(button);
   });
-  go.textContent = tr("Next situation →");
+  go.textContent = tr("Next scenario →");
   go.onclick = () => { index++;draw(); };
   draw();
 }
 
 function runModel(options,run) {
-  $("trace").textContent = tr("Educational model · launchless Playwright");
+  $("trace").textContent = tr("Simulation · Playwright isn't running");
   const choices = document.createElement("div");
   choices.className = "answers";
   controls.append(choices);
@@ -235,7 +235,7 @@ function locatorGame() {
       form.querySelector("small").textContent = match ? `${tr("Selected")}: ${match.textContent}` : tr("No match");
       return match?.textContent===tr("Save");
     });
-    return checks.every(Boolean) ? "" : tr("After the redesign, the locator did not choose \"Save\". Compare the two versions.");
+    return checks.every(Boolean) ? "" : tr("The locator missed Save after the redesign. Compare the two versions.");
   });
 }
 
@@ -243,20 +243,20 @@ function waitGame() {
   const rows = [200,1200].map(delay=>{
     const row = document.createElement("div");
     row.className = "case";
-    row.append(`${tr("Answer through")} ${delay} ${tr("ms")}`);
+    row.append(`${tr("Response after")} ${delay} ${tr("ms")}`);
     const result = document.createElement("div");
     row.append(result);
     scene.append(row);
     return {delay,result};
   });
-  runModel([tr("Pause 500 miss → read out"),tr("Pause 2000 miss → read out"),tr("await expect(status).toHaveText('Ready', {timeout: 2000})")],i=>{
+  runModel([tr("Wait 500 ms → read text"),tr("Wait 2000 ms → read text"),tr("await expect(status).toHaveText('Ready', {timeout: 2000})")],i=>{
     const times = rows.map(({delay,result})=>{
       const time = [500,2000,delay][i];
-      result.textContent = `${time>=delay ? tr("✓ Ready") : tr("✗ Still loading")} · ${tr("check-in")} ${time} ${tr("ms")}`;
+      result.textContent = `${time>=delay ? tr("✓ Ready") : tr("✗ Still loading")} · ${tr("checked at")} ${time} ${tr("ms")}`;
       return time-delay;
     });
     if (times.some(t=>t<0)) return tr("On the slow version, the check came too early.");
-    if (times.some(t=>t>0)) return tr("Both checks pass, but wait even after the text appears.");
+    if (times.some(t=>t>0)) return tr("Both checks pass, but they keep waiting after the text appears.");
     return "";
   });
 }
@@ -270,8 +270,8 @@ function assertionGame() {
     const result = document.createElement("small");
     add.textContent = tr("Add");
     counter.textContent = "0";
-    add.onclick = ()=> { counter.textContent = String(Number(counter.textContent)+amount);result.textContent = tr("Manual sample"); };
-    card.append([tr("Norma"),tr("bug A"),tr("Bug B")][i],add,counter,result);
+    add.onclick = ()=> { counter.textContent = String(Number(counter.textContent)+amount);result.textContent = tr("Manual trial"); };
+    card.append([tr("Correct version"),tr("Bug A"),tr("Bug B")][i],add,counter,result);
     scene.append(card);
     return {add,counter,result};
   });
@@ -280,9 +280,9 @@ function assertionGame() {
       counter.textContent = "0";
       add.click();
       const pass = i===0 ? !add.hidden : i===1 ? counter.textContent!=="0" : counter.textContent==="1";
-      result.textContent = pass ? tr("Test passed") : tr("Test fell");
+      result.textContent = pass ? tr("Test passed") : tr("Test failed");
       return pass;
     });
-    return verdicts[0] && !verdicts[1] && !verdicts[2] ? "" : tr("Test misses defect. Compare the counters after one click.");
+    return verdicts[0] && !verdicts[1] && !verdicts[2] ? "" : tr("Your test missed a bug. Compare the counters after one click.");
   });
 }

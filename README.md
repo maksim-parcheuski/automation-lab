@@ -64,7 +64,7 @@ Completing a guided planet schedules a three-question review. **Map** shows a re
 ### Education roadmap (priority)
 
 1. **Cohort validation:** observe learners completing the four projects and refine explanations where progress stalls.
-2. **Automation engineering:** move from simulations to a separate team repository with a TypeScript compiler, a local API, a real Playwright suite and CI.
+2. **Automation engineering:** start with the [Playwright practice template](./playwright-practice/README.md). Learners submit a PR against a working shop and four independently broken builds. CI only scores detected regressions after the healthy baseline passes. A TypeScript compiler and local API remain future work.
 3. **Mastery and mentoring:** validate practice recommendations with learners and extend captain analytics beyond first-pass hint usage.
 
 ### Gameplay backlog (deferred)
@@ -77,6 +77,30 @@ The features documented under the captain, fleet, wallet and orbit sections belo
 - **Events and cooperation:** add seasonal investigations, shared station projects and cooperative challenges where each pilot contributes a test case or explains a defect. Reward collaboration rather than speed or repeated guessing.
 
 ## Local verification
+
+### Isolated Supabase development
+
+Opening a file, preview URL or localhost is offline by default. Only the production Pages origin **and** `/automation-lab/` path select the hosted project. For an isolated database use Docker, the Supabase CLI v2 and a checkout with symlinks enabled. From the repository root:
+
+```sh
+supabase start
+supabase db reset --local
+supabase status
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+`reset --local` destroys **local** data and replays [the ordered migrations](./supabase/migrations) (links to the canonical SQL files). Use synthetic accounts only. For subsequent changes, use `supabase migration new <name>` and `supabase migration up --local`. Never link the development stack to production, use `db push` for local work or copy production data. Do not replay the baseline against an existing database with manually applied migrations; reconcile its migration history separately first.
+
+For local sign-in, create a separate development GitHub OAuth app with callback `http://127.0.0.1:54321/auth/v1/callback`. Export `LOCAL_GITHUB_CLIENT_ID` and `LOCAL_GITHUB_CLIENT_SECRET` in the shell, enable `[auth.external.github]` in [config.toml](./supabase/config.toml) locally and restart the stack. Never put secrets in the static site directory or commit them. Open `http://127.0.0.1:8000/` in a dedicated browser profile. In its developer console, substitute **only the local publishable key** from `supabase status`:
+
+```js
+localStorage.setItem("qa-evolution:local-publishable-key", "sb_publishable_…");
+location.reload();
+```
+
+This opts into `http://127.0.0.1:54321` only. Check the browser Network tab for loopback API requests. To disable, remove the key and reload. Stop the server with Ctrl+C and run `supabase stop`.
+
+### Automated tests
 
 For the optional database integration tests, install PGlite and an IndexedDB test implementation outside the repository. These tests run all migrations in memory without contacting Supabase or using account credentials:
 
@@ -104,7 +128,9 @@ Sign in with GitHub to save your flight log, completed missions, checks, notes, 
 
 **Offline edits:** IndexedDB holds an account-specific cache and pending snapshot. An open session retries on reconnect, when returning to the tab and periodically. First sign-in and loading the site or authentication SDK may require a connection. If the private profile cannot be read and no synced cache exists, reconnect and retry. Do not clear browser data with pending changes. Small localStorage entries still hold device-specific consent, read markers and team retry state. Crew reports and replies are cached separately, never included in your private snapshot.
 
-**Concurrent edits:** use one tab per account. The map checks for newer versions when idle. A stale upload cannot overwrite another device automatically. Compare completion counts and activity dates and choose which entire version to keep; this does not merge drafts. The database retains the previous five server snapshots in `qa_profile_history` for recovery by an authorized operator. This short history is not a substitute for database backups. Configure provider backups and test restores before production use.
+**Concurrent edits:** use one tab per account. The map checks for newer versions when idle. A stale upload cannot overwrite another device automatically. Compare completion counts and activity dates and choose which entire version to keep; this does not merge drafts.
+
+**Cloud limits and recovery:** new or changed snapshots are limited to 1 MiB of UTF-8 JSONB text. Existing larger saves remain readable. If sync stops, keep this browser's data, copy important drafts elsewhere and shorten drafts or notes before retrying. The server keeps the current revision and samples previous versions in `qa_profile_history` at least ten minutes apart. On each changed save it retains up to five checkpoints from today plus one per previous UTC day with checkpoints, pruning days older than seven days. This short history is not a substitute for database backups. Configure provider backups and test restores before production use.
 
 Profile separation prevents accidental mixing in the app. It does not encrypt browser storage or protect against other people with access to the same browser profile. Use separate OS or browser profiles on shared devices.
 
@@ -113,6 +139,8 @@ Profile separation prevents accidental mixing in the app. It does not encrypt br
 English is the default. Use the selector in the upper-right corner to switch languages immediately. The page reloads and returns to the current section or restarts the current mission. Review drafts survive a language change in the same tab. Code, test data, notes and messages are not translated. The course translations are machine-generated and partially edited by hand.
 
 English is the source language. Calls to `tr("English text")` use [translations.js](./translations.js), which maps each string to `[Ukrainian, Russian]`. Missing translations fall back to English. English and Ukrainian are available offline.
+
+The English editorial pass covers the legacy robot, sandbox, communications, JavaScript workshops, Git, Playwright simulator and Bug radar lessons, including locked worlds. Use **working tree**, **index (staging area)** and **commit** for Git; **string**, **array**, **callback**, **promise** and **class declaration** for JavaScript; and **assertion**, **pass** and **fail** for tests. Update the source key alongside each wording change. The marker test catches known mistranslations, not every awkward phrase. The Ukrainian and Russian text still needs a separate editorial review.
 
 ### Russian language access
 
@@ -176,9 +204,13 @@ Buy, equip and remove modules in the hangar. Removing a module does not refund Q
 
 ### Team orbit and expeditions
 
+In **Fleet**, assign **JS Foundations · 21** to the team. This expedition ends at *Boarding pass*; the personal course can continue as more planets are released. Apply [routes.sql](./routes.sql) after [operations.sql](./operations.sql) to enable it and refresh existing completions. Older routes and payouts stay intact.
+
+Star counters, practice topics and achievements count only released missions. Polaris unlocks at 21 stars. Older saves and reports remain available, and wallet history is unchanged.
+
 Joining orbit is optional. Teammates see your call sign, rank, role, ship and the world of your active mission for that project. Outside that project, your location is **Dock**. The active tab refreshes presence every 20 seconds. A pilot disappears after a minute without a heartbeat. Supabase Realtime streams team events, not reports or private messages.
 
-Open a pilot's profile to wave, offer help or say thanks. Signals are visible to the team. Captains can assign a specialty and an individual contract. Learners can start a contract from orbit. Captain confirmation earns an extra **25 QC** and posts a team event. Ranks advance after 1, 5, 15 and 40 confirmed missions.
+Open a pilot's profile to wave, offer help or say thanks. Signals are visible to the team and share a five-second cooldown per sender and team. Captains can assign a specialty and an individual contract. Learners can start a contract from orbit. Captain confirmation earns an extra **25 QC** and posts a team event. Ranks advance after 1, 5, 15 and 40 confirmed missions.
 
 The expedition progress bar counts learners who finished the entire route, not missions pooled across learners. Pending invitations and the current captain do not count. The team sees totals, not individual reports. Once everyone finishes, the captain reviews the work in **Fleet** and selects **Confirm expedition** in orbit. The server checks the current route and progress, then awards **200 QC per account and route**, even if the pilot completes it with several teams. The team event does not list recipients or amounts. Each pilot can see the payment in their hangar history.
 
@@ -190,15 +222,19 @@ Once per calendar month (UTC), the captain can launch **Null Voyager**. Learners
 
 ### GitHub Pages
 
-Site: <https://maksim-parcheuski.github.io/automation-lab/>. In **Settings → Pages → Source**, select **Deploy from a branch → main → / (root)**. Run `node --test course.test.cjs` before `git push`. Branch deployment publishes automatically without running tests. Files in the root are public; keep reports and secrets out of the repository.
+Site: <https://maksim-parcheuski.github.io/automation-lab/>. In **Settings → Pages → Source**, select **GitHub Actions**. The [workflow](./.github/workflows/pages.yml) checks pull requests and gates deployment from `main` on unit, database and Playwright tests. Branch deployment bypasses these checks and must be disabled. Only local site assets are published.
 
-To use GitHub Actions instead, move the [example workflow](./.github/pages.yml.example) to `.github/workflows/pages.yml` with `workflow` permission and select **GitHub Actions** in Pages settings. For cloud use, choose a dedicated trusted origin: applications on different paths of the same origin share `localStorage`.
+For local browser checks, install `playwright@1.56.1` into the same temporary prefix as the DB tools, then run `BROWSER_CHANNEL=chrome NODE_PATH="$db_tools/node_modules" node --test browser.test.cjs` with Chrome installed. Requests are intercepted locally, including the stalled SDK test. For cloud use, choose a dedicated trusted origin: applications on different paths of the same origin share `localStorage`.
+
+Mission URLs use `#mission=memory-trace` and respect prerequisites and release gates. Back and Forward restore the previous mission or section. If the Supabase SDK takes more than four seconds to load, startup continues as a guest. A stale tab blocks play until reloaded; copy any unsaved edits before reloading.
+
+**Captain → Crew map** includes a per-mission table for the selected reports. Started counts pilots with attempts, hints, a pass, a note or SOS. Average attempts and hint percentages use those pilots as the denominator; a dash means no activity.
 
 ### Supabase and GitHub OAuth
 
 The main site uses the existing Supabase project. Opening the app over `file:` always uses local mode. For your own deployment, replace the public configuration in [cloud.js](./cloud.js) or leave both values empty to disable cloud features and SDK loading.
 
-For a new project, run the following scripts **once, in order** in the Supabase SQL Editor. On an existing project, apply only missing migrations before deploying the matching client.
+For a new project, use the Supabase CLI with the [ordered migrations](./supabase/migrations). For an existing project with a manually installed baseline, reconcile its migration history and review `supabase db push --dry-run` before applying only missing migrations. Never reset a hosted database.
 
 1. [supabase.sql](./supabase.sql) — personal reports and replies. Anonymous access is blocked. Learners can upload and delete their own reports. The selected captain can also read the report and is the only person who can write a reply.
 2. [russian-access.sql](./russian-access.sql) — language grants and owner verification.
@@ -207,10 +243,13 @@ For a new project, run the following scripts **once, in order** in the Supabase 
 5. [operations.sql](./operations.sql) — team presence, events, contracts, expeditions and raids. PostgreSQL computes completed routes when progress changes. Keep the route catalog in `qa_completed_routes` aligned with the client. If a later migration changes the function, recompute the stored column for existing members as part of that migration.
 6. [profiles.sql](./profiles.sql) — owner-only private saves and revision history. The write RPC checks the authenticated account and expected revision. Apply before deploying this client.
 7. [crew.sql](./crew.sql) — opt-in personal crew cards and captain removal. Apply before deploying this client.
+8. [routes.sql](./routes.sql) — expedition catalog and completion updates.
+9. [sos-attachments.sql](./sos-attachments.sql) — optional SOS attachments.
+10. [retention.sql](./retention.sql) — private profile quota, history sampling and team signal cooldown.
 
 Configure the [GitHub provider](https://supabase.com/docs/guides/auth/social-login/auth-github). Use the callback URL supplied by Supabase (`https://<project-ref>.supabase.co/auth/v1/callback`) in the GitHub OAuth app. Store the client ID and client secret in Supabase, **not in the repository**.
 
-In **Authentication → URL Configuration**, set **Site URL** and **Redirect URLs** to the exact site URL including the project path and trailing `/`. If users open `index.html` directly over HTTPS, add that URL too. Set `supabaseUrl` and `publishableKey` at the top of [cloud.js](./cloud.js), then publish the site. Use only the public `sb_publishable_…` key, never a secret or `service_role` key.
+In **Authentication → URL Configuration**, set **Site URL** and **Redirect URLs** to the exact site URL including the project path and trailing `/`. If users open `index.html` directly over HTTPS, add that URL too. Set your exact origin, path, project URL and publishable key in `cloudSettings` in [cloud.js](./cloud.js), then publish the site. Use only the public `sb_publishable_…` key, never a secret or `service_role` key.
 
 ### Multi-account staging check
 
@@ -225,8 +264,8 @@ Use a dedicated test project, not the production database. In separate browser p
 ### Personal invitations and sync
 
 1. The captain signs in with GitHub and selects **Copy invitation link**. The learner opens the link, signs in and verifies the captain's ID with the mentor. No manual ID entry is needed. Send a one-time report or enable autosave on this device.
-2. Cloud reports include the GitHub username for display and avatar lookup, call sign, progress, SOS requests and notes. Only a manual upload can include code. It captures the report when you confirm and waits for any in-flight autosave. The next edit with autosave enabled replaces the cloud report with a snapshot without code. A one-time upload does not enable autosave.
+2. Cloud reports include the GitHub username for display and avatar lookup, call sign, progress, SOS requests and notes. Automatic reports include code only in explicitly attached [SOS snapshots](./SOS.md) for the chosen captain. Manual uploads can also include saved solutions. They capture the report when you confirm and wait for any in-flight autosave. The next edit with autosave enabled replaces the report without those solutions. A one-time upload does not enable autosave.
 3. Automatic captain reports are sent 1.6 seconds after the last edit. Wait for **Saved** before closing the tab. Turning off report sharing on this device does not turn off private sync. Each account has one personal profile and one personal captain.
-4. The captain's dashboard checks for updates every 30 seconds except while editing a review. After the initial load, it compares server revisions and fetches full reports and replies only for changed or missing profiles. Notifications are in-app, not push notifications. Open the SOS, enter a comment and select **Save and send to learner**. This sends the current review and all previously saved assignments and comments for that learner. Failed uploads leave a local copy for retry.
+4. The captain's dashboard checks for updates every 30 seconds except while editing a review. After the initial load, it compares server revisions and fetches full reports and replies only for changed or missing profiles. Notifications are in-app by default; [Slack alerts](./SOS.md) require an optional Edge Function. Open the SOS, enter a comment and select **Save and send to learner**. This sends the current review and all previously saved assignments and comments for that learner. Failed uploads leave a local copy for retry.
 5. The map, flight log and lesson check for replies every 30 seconds. The map notification stays until the learner selects **Mark as read** in the flight log. Learners can read replies and close requests in the lesson. Editing a question keeps the previous reply visible but reopens the SOS for the new version.
 6. To change personal captains, select **Stop sharing and delete the shared report**. This deletes the shared report and reply, not private saves or existing local copies. Signing out does not clear the local cache.

@@ -1,8 +1,19 @@
 "use strict";
 
-// Public project settings only. Empty values keep the application fully offline.
-const supabaseUrl = "https://cnzzikzkwicqobjsrxsz.supabase.co";
-const publishableKey = "sb_publishable_x3wvaLGlZ4lbfMgVVvsm-g_l-1ti0HY";
+// Never fall back to production on a file, preview deployment or development server.
+function cloudSettings(location) {
+  if (location?.origin==="https://maksim-parcheuski.github.io" && location.pathname?.startsWith("/automation-lab/")) {
+    return ["https://cnzzikzkwicqobjsrxsz.supabase.co","sb_publishable_x3wvaLGlZ4lbfMgVVvsm-g_l-1ti0HY"];
+  }
+  if (["http://localhost:8000","http://127.0.0.1:8000"].includes(location?.origin)) {
+    try {
+      const key = localStorage.getItem("qa-evolution:local-publishable-key");
+      if (key?.startsWith("sb_publishable_")) return ["http://127.0.0.1:54321",key];
+    } catch { /* Storage blocked: remain offline. */ }
+  }
+  return ["",""];
+}
+const [supabaseUrl,publishableKey] = cloudSettings(globalThis.location);
 let cloudClient, cloudUser;
 let profileAccount, watchingAuth = false;
 
@@ -78,7 +89,7 @@ function scheduleUpload() {
 }
 async function sendProgress(captain,manualPacket) {
   const owner = cloudUser.id;
-  const packet = manualPacket ?? reportFor(journal,false);
+  const packet = manualPacket ?? reportFor(journal,false,captain);
   packet.github = githubName(cloudUser);
   const reports = cloudClient.from("qa_reports");
   if (!manualPacket) {
@@ -97,7 +108,7 @@ async function sendProgress(captain,manualPacket) {
 async function shareReport(captain,includeCode,enable=false) {
   if (sharingReport || revoking) throw new Error(tr("Wait for the current sharing operation to finish."));
   const key = syncKey();
-  const packet = reportFor(journal,includeCode);
+  const packet = reportFor(journal,includeCode,captain);
   const send = async()=>{
     if (uploading) await Promise.allSettled([uploading]);
     if (!cloudUser || syncKey()!==key) throw new Error(tr("Update postponed."));
@@ -303,8 +314,14 @@ async function createCloudClient() {
     script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js";
     script.integrity = "sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7";
     script.crossOrigin = "anonymous";
-    script.onload = resolve;
-    script.onerror = () => reject(new Error(tr("Could not load the Supabase client.")));
+    const timer = setTimeout(fail,4000);
+    function fail() {
+      clearTimeout(timer);
+      script.remove();
+      reject(new Error(tr("Could not load the Supabase client.")));
+    }
+    script.onload = ()=>{ clearTimeout(timer); resolve(); };
+    script.onerror = fail;
     document.head.append(script);
   });
   return window.supabase.createClient(supabaseUrl,publishableKey,{auth:{flowType:"pkce"}});
@@ -577,7 +594,7 @@ function renderCloud() {
       }
       const captain = mentor.value.trim().toLowerCase();
       if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Enter a captain ID different from your own."));
-      if (!confirm(`${tr("Automatically share progress, notes, GitHub login and SOS without code with this captain?")}\n${captain}`)) return tr("Sharing cancelled.");
+      if (!confirmReport(captain,tr("Automatically share progress, notes, GitHub login and SOS with this captain?"))) return tr("Sharing cancelled.");
       await shareReport(captain,false,true);
       syncStatus(tr("☁ Automatic reports enabled"));
       clearInvitation();
@@ -586,7 +603,7 @@ function renderCloud() {
     });
   const sharing = link ? settings : el;
   if (!link && !invitation) el.append(node("small",tr("Open your captain’s invitation link or enter their ID below.")),mentor);
-  sharing.append(node("small",tr("Report includes your login on GitHub, call sign, progress, questions and SOS. Automatic reports never include code.")));
+  sharing.append(node("small",tr("Reports include your GitHub login, call sign, progress, questions and SOS. Only attached SOS snapshots include code automatically.")));
   if (!link) auto.className = "primaryCrew";
   const include = node("label");
   const includeCode = node("input");
@@ -595,7 +612,7 @@ function renderCloud() {
   sharing.append(auto,include,cloudAction(tr("Send report once"),async()=>{
       const captain = mentor.value.trim().toLowerCase();
       if (!uuidPattern.test(captain) || captain===uid) throw new Error(tr("Check the captain ID."));
-      if (!confirm(`${tr("Send report once")}${includeCode.checked ? tr(" with code") : tr(" without code")}?\n${tr("Captain")}: ${captain}`)) return tr("Sharing cancelled.");
+      if (!confirmReport(captain,includeCode.checked ? tr("Send report with passing solutions?") : tr("Send report without passing solutions?"))) return tr("Sharing cancelled.");
       await shareReport(captain,includeCode.checked);
       includeCode.checked = false;
       if (invitation===captain) clearInvitation();

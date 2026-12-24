@@ -43,13 +43,28 @@ function runChecks() {
   self.postMessage("ready");
 }
 
+function explainCodeError(message,source) {
+  let hint;
+  if (/SyntaxError/.test(message)) {
+    hint = /=\s*;?\s*$/.test(source) ? tr("A value is missing after =. Try a number or a variable name.")
+      : tr("Check for missing quotes, brackets or an unfinished expression.");
+  } else if (/is not defined|before initialization/.test(message)) {
+    hint = tr("Check the variable name and declare it before using it.");
+  } else if (/assignment to constant/i.test(message)) {
+    hint = tr("A const cannot be reassigned. Use let if the value must change.");
+  } else if (/is not a function/.test(message)) {
+    hint = tr("Only functions can be called with (). Check the name before the parentheses.");
+  }
+  return hint ? `${hint}\n${message}` : message;
+}
+
 function execute(source,game,signal) {
   return new Promise((resolve,reject) => {
     const frame = document.createElement("iframe");
     frame.hidden = true;
     frame.setAttribute("sandbox","allow-scripts");
     const channel = new MessageChannel();
-    let timer = setTimeout(() => finish(null,tr("Failed to launch Wednesday JavaScript. Re-start.")),10000);
+    let timer = setTimeout(() => finish(null,tr("Could not start JavaScript. Try again.")),10000);
     function finish(data,error) {
       clearTimeout(timer);
       channel.port1.close();
@@ -217,6 +232,7 @@ function studio(game) {
     else scene.append(row);
   }
   function clearResults() {
+    delete input.sosError;
     for (const row of rows) row.querySelector("span")?.remove();
     if (game.extraCase) rows.at(-1).textContent = tr("One new input on every run");
     $("trace").textContent = field ? "" : tr("A challenge → expectation");
@@ -254,21 +270,26 @@ function studio(game) {
         await field.play(tests,results,checks,run.signal);
         if (run.signal.aborted) return;
       }
-      if (checks.every(Boolean)) win();
+      if (checks.every(Boolean)) {
+        await cacheWrites;
+        if (!cacheFailure && !run.signal.aborted) await win();
+      }
       else {
         const failed = results.findIndex(result => Object.hasOwn(result,"error"));
+        input.sosError = rows[failed<0 ? checks.indexOf(false) : failed].textContent.slice(0,1000);
         $("feedback").textContent = failed < 0 ? field ? tr("Check the failed input in Test cases.") : tr("Compare the function response with the expected result in the marked lines.") :
-          `${tr("A challenge")} №${failed+1} ${tr("ended in error")}. ${results[failed].error.slice(0,160)}`;
+          `${tr("Test case")} ${failed+1}: ${explainCodeError(results[failed].error.slice(0,160),input.value)}`;
       }
     } catch (error) {
       if (!run.signal.aborted) {
         $("trace").textContent = tr("Check stopped");
-        $("feedback").textContent = error.message;
+        input.sosError = error.message.slice(0,1000);
+        $("feedback").textContent = explainCodeError(error.message,input.value);
       }
     } finally {
       if (activeRun === run) {
         activeRun = undefined;
-        go.disabled = false;
+        go.disabled = !!cacheFailure;
         input.readOnly = false;
         field?.busy(false);
         if (restore) restore.disabled = input.disabled;

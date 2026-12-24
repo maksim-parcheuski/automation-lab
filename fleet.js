@@ -193,8 +193,9 @@ function renderTeams(managing,project) {
     route.setAttribute("aria-label",tr("Team route"));
     route.add(new Option(tr("No active route"),""));
     for (const [name,,ids] of routesQA) {
-      const option = new Option(released(ids[0]) ? name : `${name} · ${comingSoon}`,ids[0]);
-      option.disabled = !released(ids[0]);
+      const available = ids.every(released);
+      const option = new Option(available ? `${name} · ${ids.length}` : `${name} · ${comingSoon}`,ids[0]);
+      option.disabled = !available;
       route.add(option);
     }
     route.value = team.route ?? "";
@@ -234,6 +235,7 @@ function renderTeams(managing,project) {
       const thread = node("div");
       thread.className = "projectThread";
       thread.append(node("b",`${row.sos ? "SOS · " : ""}${byId.has(row.mission) ? lessonName(row.mission) : row.mission}`),node("p",row.note));
+      if (row.sos) displaySOSAttachment(thread,row.sos_attachment);
       if (row.answer) thread.append(node("p",`${tr("Captain")}: ${row.answer}`));
       if (managing) {
         const answer = node("textarea");
@@ -271,22 +273,30 @@ function renderTeams(managing,project) {
     label.append(sos," SOS");
     const warning = node("small",tr("Message updated. Review your draft before sending."));
     const existing = ()=>notes.find(n=>n.mission===mission.value);
-    text.oninput = sos.onchange = ()=>drafts.set(key(mission.value),{
+    const attachment = node("div");
+    let consent;
+    function updateConsent() {
+      consent = sosConsent(attachment,sos.checked && sosSnapshot(mission.value));
+      if (existing()?.sos_attachment) attachment.append(node("small",tr("Sending without an attachment removes the previous snapshot.")));
+    }
+    text.oninput = ()=>drafts.set(key(mission.value),{
       text:text.value,sos:sos.checked,revision:existing()?.sync_revision
     });
+    sos.onchange = ()=>{ text.oninput(); updateConsent(); };
     mission.onchange = ()=>{
       selections.set(team.id,mission.value);
       const draft = drafts.get(key(mission.value));
       const row = existing();
       text.value = draft?.text ?? row?.note ?? "";
       sos.checked = draft?.sos ?? (!!project || !!row?.sos);
+      updateConsent();
       warning.hidden = !draft || draft.revision===row?.sync_revision;
     };
     mission.onchange();
     mission.disabled = !!project;
     section.append(node("small",tr("Only this project’s captain receives this message. Editing replaces your previous note and clears its reply.")),
-      mission,warning,text,label,command(`${tr("Send")} · ${team.name}`,async()=>{
-        const data = {note:text.value.trim(),sos:sos.checked};
+      mission,warning,text,label,attachment,command(`${tr("Send")} · ${team.name}`,async()=>{
+        const data = {note:text.value.trim(),sos:sos.checked,sos_attachment:consent?.() ?? null};
         if (!data.note) throw new Error(tr("Enter a message."));
         const row = existing();
         if (row) await change(row,data);
@@ -299,10 +309,9 @@ function renderTeams(managing,project) {
   function memberCard(team,m,notes,ids,expanded) {
     const section = node("details");
     const name = m.callsign || m.learner;
-    const scope = ids.length ? ids : lessons.map(game=>game.id);
-    const count = scope.filter(id=>m.progress[id]?.passed).length;
+    const progress = progressLabel(ids.length ? ids : releasedIds,id=>m.progress[id]?.passed);
     const alerts = notes.filter(n=>n.sos && (!managing || !n.answer)).length;
-    section.append(node("summary",`${name} · ${m.pilot ? `★ ${count}/${scope.length}` : tr("Invitation pending")}${alerts ? ` · SOS ${alerts}` : ""}`));
+    section.append(node("summary",`${name} · ${m.pilot ? progress : tr("Invitation pending")}${alerts ? ` · SOS ${alerts}` : ""}`));
     section.dataset.member = `${team.id}:${m.learner}`;
     section.open = !managing || expanded.has(section.dataset.member);
     const populate = ()=>{
@@ -413,7 +422,7 @@ function renderTeams(managing,project) {
         content.append(orbitButton(team));
       }
       if (managing) {
-        if (ids.length) content.append(node("b",teamProgress(roster.filter(m=>m.learner!==team.captain),ids)));
+        if (ids.length) content.append(node("b",ids.every(released) ? teamProgress(roster.filter(m=>m.learner!==team.captain),ids) : comingSoon));
         controlsFor(team,content);
       }
       const filter = field(tr("Search by call sign or ID"),60);

@@ -178,3 +178,9 @@
 .crewGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;padding:12px 0;font-size:14px}
 .crewGrid progress{width:100%;display:block;accent-color:var(--mint)}
 #bridge pre{max-height:300px;overflow:auto}
+#missionStats{overflow:auto;max-height:26rem;margin-top:16px}
+#missionStats table{width:100%;border-spacing:0;text-align:center}
+#missionStats th{position:sticky;top:0;background:#292642}
+#missionStats :is(th,td){padding:8px;border-bottom:1px solid var(--edge)}
+#missionStats td:first-child{text-align:left}
+#missionStats a{color:var(--mint)}

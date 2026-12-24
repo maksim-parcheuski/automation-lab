@@ -3,3 +3,5 @@ qa-reply-*.json
 .env
 .env.*
 .DS_Store
+supabase/.temp/
+supabase/.branches/

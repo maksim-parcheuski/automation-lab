@@ -52,6 +52,34 @@ function profileStatus(message) {
   }
 }
 
+let profileChannel;
+function blockStaleTab(error) {
+  cacheFailure = error;
+  const banner = document.getElementById("staleTab");
+  if (!banner) return;
+  banner.querySelector("span").textContent = error.message;
+  banner.querySelector("button").onclick = ()=>location.reload();
+  banner.hidden = false;
+  cancelRun();
+  practiceRun?.abort();
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+  for (const el of document.querySelectorAll("main button,main input,main select")) el.disabled = true;
+  for (const el of document.querySelectorAll("main textarea")) el.readOnly = true;
+  document.getElementById("go").disabled = true;
+}
+
+async function checkTabVersion() {
+  if (cacheFailure) return;
+  await cacheWrites;
+  const stamp = profileState.stamp;
+  try {
+    const stored = await cachedProfile(profileScope());
+    if (stamp===profileState.stamp && stored?.stamp!==stamp) {
+      blockStaleTab(new Error(tr("Profile changed in another tab. Reload before continuing.")));
+    }
+  } catch (error) { blockStaleTab(error); }
+}
+
 function persistProfile() {
   const scope = profileScope();
   const previous = profileState.stamp;
@@ -62,14 +90,17 @@ function persistProfile() {
     const tx = profileDB.transaction("profiles","readwrite");
     const store = tx.objectStore("profiles");
     const read = store.get(scope);
-    tx.oncomplete = resolve;
+    tx.oncomplete = ()=>{
+      resolve();
+      profileChannel?.postMessage(scope);
+    };
     tx.onabort = ()=>reject(tx.error ?? new Error(tr("Profile changed in another tab. Reload before continuing.")));
     read.onsuccess = ()=>{
       if (read.result?.stamp!==previous) tx.abort();
       else store.put(record,scope);
     };
   })).catch(error=>{
-    cacheFailure = error;
+    blockStaleTab(error);
     profileStatus(`${tr("Progress storage error")}: ${error.message}`);
   });
   return cacheWrites;
@@ -260,6 +291,10 @@ async function flushProfile() {
   const {revision,stamp,values} = profileState;
   const content = {...values};
   checkPacket(profileLog(content),"report");
+  // The server also counts JSONB formatting overhead. Never trim the local outbox.
+  if (new Blob([JSON.stringify(content)]).size>1048576) {
+    throw new Error(tr("Private profile exceeds 1 MiB. Shorten drafts or notes to sync."));
+  }
   const saved = await checked(cloudClient.rpc("qa_save_profile",{owner_id:profileAccount,expected:revision,content}));
   if (cloudUser?.id!==profileAccount) return;
   if (saved===null) {
@@ -319,6 +354,12 @@ async function refreshPrivateProfile() {
 
 function startProfileSync(restored) {
   if (!profileState || !journal) return;
+  if (typeof BroadcastChannel!=="undefined") {
+    profileChannel = new BroadcastChannel("automation-lab:profile");
+    profileChannel.onmessage = ({data})=>{ if (data===profileScope()) checkTabVersion(); };
+  }
+  window.addEventListener("focus",checkTabVersion);
+  window.addEventListener("pageshow",checkTabVersion);
   if (restored || !profileState.stamp || (profileState.pending && !profileState.revision)) persistProfile();
   if (!profileAccount) return;
   if (profileConflict) showProfileConflict();

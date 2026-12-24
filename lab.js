@@ -36,10 +36,40 @@ function tone(frequency) {
 }
 
 function updateScore() {
-  $("score").textContent = `★ ${cleared.size}/${lessons.length}`;
+  $("score").textContent = `★ ${progressLabel(releasedIds)}`;
+}
+
+let restoringHistory = true;
+function rememberView(link,mission) {
+  if (restoringHistory || history.state?.link===link && history.state?.mission===mission) return;
+  const url = new URL(location.href);
+  if (mission) url.hash = `mission=${encodeURIComponent(mission)}`;
+  else if (url.hash.startsWith("#mission=")) url.hash = "";
+  history.pushState({link,mission},"",url);
+}
+
+function restoreNavigation() {
+  restoringHistory = true;
+  try {
+    for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+    const id = new URLSearchParams(location.hash.slice(1)).get("mission");
+    if (id!==null) {
+      if (!released(id)) return showCourse();
+      const target = reachableMission(id);
+      activeRoute = undefined;
+      openGame(target);
+      if (target!==id) $("feedback").textContent = `${tr("First")} → ${byId.get(target).title}`;
+    } else {
+      const link = history.state?.link;
+      const button = [...$("flightDeck").children].find(button=>button.id===link);
+      if (button) button.click();
+      else showMap();
+    }
+  } finally { restoringHistory = false; }
 }
 
 function showPanel(panel,link) {
+  if (panel!=="play") rememberView(link);
   stopFlight();
   cancelRun();
   practiceRun?.abort();
@@ -77,9 +107,9 @@ function showMap() {
       full ? tr("✓ Completed · Replay") : count ? `${tr("Continue")} · ${byId.get(next).name}` : tr("Start");
     const track = worldAt(next).track ?? engine;
     card.innerHTML = `<span class="sky ${track}-sky" aria-hidden="true">${art[engine] ?? `<span class="worldIcon">${icon}</span>`}</span>
-      <span class="worldTitle">${title}<small>★ ${count}/${ids.length}</small></span>
+      <span class="worldTitle">${title}${released(next) ? `<small>★ ${count}/${ids.length}</small>` : ""}</span>
       <span class="desc">${description}</span>
-      <span class="dots" aria-hidden="true">${ids.map(id =>
+      <span class="dots" aria-hidden="true">${ids.filter(released).map(id =>
         `<i class="${done(id) ? "filled" : ""}"></i>`).join("")}</span>
       <span class="enter">${action}${card.disabled ? "" : " →"}</span>`;
     card.onclick = () => flyTo(next);
@@ -94,20 +124,22 @@ function showProgress() {
   showPanel("profile","progressLink");
   renderRevisionPlan();
   $("skills").replaceChildren();
-  for (const [title,indices] of skills) {
+  const orderedSkills = [...skills].sort((a,b)=>Number(b[1].some(released))-Number(a[1].some(released)));
+  for (const [title,indices] of orderedSkills) {
     const row = document.createElement("details");
-    const count = indices.filter(done).length;
-    row.innerHTML = `<summary>${title}<span>${count}/${indices.length}</span>
-      <progress aria-label="${title}" value="${count}" max="${indices.length}"></progress></summary>`;
+    const available = indices.filter(released);
+    row.innerHTML = `<summary>${title}<span>${progressLabel(indices)}</span>
+      ${available.length ? `<progress aria-label="${title}" value="${available.filter(done).length}" max="${available.length}"></progress>` : ""}</summary>`;
     for (const i of indices) {
       row.append(lessonLink(i));
     }
     $("skills").append(row);
   }
-  $("earned").textContent = `${badges.filter(([i]) => done(i)).length}/${badges.length}`;
-  $("badges").innerHTML = badges.map(([i,icon,title,task]) =>
-    `<div class="badge ${done(i) ? "won" : ""}"><b aria-hidden="true">${icon}</b>
-    <div>${title}${done(i) ? tr(" · Got it") : ""}<small>${task}</small></div></div>`).join("");
+  $("earned").textContent = progressLabel(releasedBadges.map(([id])=>id));
+  const orderedBadges = [...releasedBadges,...badges.filter(([id])=>!released(id))];
+  $("badges").innerHTML = orderedBadges.map(([i,icon,title,task]) =>
+    `<div class="badge ${released(i) && done(i) ? "won" : ""}"><b aria-hidden="true">${icon}</b>
+    <div>${title}${!released(i) ? ` · ${comingSoon}` : done(i) ? tr(" · Got it") : ""}<small>${task}</small></div></div>`).join("");
 }
 
 function navigation() {
@@ -134,7 +166,8 @@ function lock(locked) {
   for (const input of controls.querySelectorAll("button,input,select,textarea")) input.disabled = locked;
 }
 
-function win() {
+async function win() {
+  if (cacheFailure) return;
   if (needsCheck(current)) {
     lock(true);
     if (!journal) {
@@ -153,11 +186,17 @@ function win() {
     go.onclick = () => openCheck(current,win);
     return;
   }
-  tone(880);
+  const editor = controls.firstElementChild;
+  go.disabled = true;
   recordWin();
-  if (!done(current)) starBurst();
-  const reward = !done(current) && badges.find(([i]) => i === current);
+  const firstPass = !done(current);
+  const reward = firstPass && badges.find(([i]) => i === current);
   complete(current);
+  await cacheWrites;
+  if (cacheFailure || $("play").hidden || controls.firstElementChild!==editor) return;
+  go.disabled = false;
+  tone(880);
+  if (firstPass) starBurst();
   showCheckNotice();
   navigation();
   lock(true);
@@ -206,7 +245,9 @@ function win() {
 }
 
 function openGame(index) {
+  if (cacheFailure) return;
   if (!released(index)) return showCourse();
+  rememberView("courseLink",index);
   const fromMap = $("play").hidden;
   showPanel("play","courseLink");
   if (!activeRoute && !worldAt(index).track) {
@@ -228,8 +269,7 @@ function openGame(index) {
   const world = worldAt(index);
   $("routeLabel").hidden = !activeRoute || schoolRoutes.some(route=>route[2]===activeRoute.ids);
   if (activeRoute) {
-    const count = activeRoute.ids.filter(done).length;
-    $("routeLabel").textContent = `↗ ${activeRoute.title} · ${count}/${activeRoute.ids.length}${activeRoute.ids.includes(index) ? "" : tr(" · Preparation")}`;
+    $("routeLabel").textContent = `↗ ${activeRoute.title} · ${progressLabel(activeRoute.ids)}${activeRoute.ids.includes(index) ? "" : tr(" · Preparation")}`;
   }
   $("world").textContent = world.title;
   $("level").textContent = `${world.ids.indexOf(index)+1} / ${world.ids.length}`;
@@ -269,4 +309,5 @@ for (const button of $("tracks").children) button.onclick = () => showCourse(but
 for (const filter of ["search","depth","status","format"]) $(filter).oninput = renderCourse;
 initCrew();
 initOperations();
-showMap();
+window.addEventListener("popstate",restoreNavigation);
+restoreNavigation();

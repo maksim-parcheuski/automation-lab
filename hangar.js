@@ -50,7 +50,9 @@ async function updateWallet(operation="read",sku=null) {
     const confirmed = history.filter(tx=>tx.kind==="mission").length;
     status.textContent = `${balance} QC · ${pilotRank(confirmed)} · ${tr("Confirmed")}: ${confirmed}${equipped.includes("nova") ? ` · ✦ ${tr("Nova crest")}` : ""}`;
     const next = pilotRanks.find(([minimum])=>minimum>confirmed);
-    if (next) {
+    if (next && next[0]>releasedIds.length) {
+      status.append(node("div",`${tr("Next rank")}: ${next[1]} · ${comingSoon}`));
+    } else if (next) {
       const [target,rank] = next;
       const label = `${tr("Next rank")}: ${rank} · ${confirmed}/${target}`;
       const progress = node("progress");

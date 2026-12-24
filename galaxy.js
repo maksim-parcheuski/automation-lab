@@ -19,7 +19,7 @@ const hulls = [
 const paints = [
   [tr("Comet"),0,"#ff856a","#9995ff"],[tr("Mint"),0,"#6be9ab","#259d9b"],
   [tr("pulsar"),3,"#ef93ff","#b260fc"],[tr("Sunshine"),10,"#ffda77","#ff9135"],
-  [tr("Polaris"),30,"#9cecff","#4d97ff"]
+  [tr("Polaris"),21,"#9cecff","#4d97ff"]
 ];
 
 function renderHangar() {
@@ -34,7 +34,8 @@ function renderHangar() {
   }
   catch (error) { storageError(error); }
   let hull = hulls.find(([id])=>id===savedHull) ?? hulls[0];
-  let paint = Math.max(0,paints.findIndex(([name,cost],i)=>(saved===name || saved===String(i)) && cleared.size>=cost));
+  const stars = releasedIds.filter(done).length;
+  let paint = Math.max(0,paints.findIndex(([name,cost],i)=>(saved===name || saved===String(i)) && stars>=cost));
   function equip() {
     const [name,,nose,fins] = paints[paint];
     for (const element of [$("ship"),$("shipPreview"),models]) {
@@ -67,7 +68,7 @@ function renderHangar() {
   }
   paints.forEach(([name,cost,nose,fins],i)=>{
     const button = document.createElement("button");
-    button.disabled = cleared.size<cost;
+    button.disabled = stars<cost;
     button.style.setProperty("--nose",nose);
     button.style.setProperty("--fins",fins);
     button.append(node("i"),node("span",`${name}${button.disabled ? ` · ★ ${cost}` : ""}`));
@@ -112,7 +113,7 @@ function sendSignal() {
   $("launch").focus({preventScroll:true});
 }
 
-const routesQA = [
+const practiceRoutes = [
   [tr("First flight"),tr("Guide a robot, find a bug and build your first test."),["step","route","loop","color","probe","test","radar-edge"]],
   [tr("Review AI code"),tr("Find inputs that expose bugs in code that looks correct."),worlds.find(w=>w.track==="radar").ids],
   [tr("Write in JavaScript"),tr("Start with variables, then write functions and test them."),["color","charge","rows","quotes","power","pair","threshold","formula","double","switchLight","powerUp","echo"]],
@@ -121,7 +122,9 @@ const routesQA = [
 
 // Personal courses are not necessarily team expeditions with server-side payouts.
 const coreRoute = schoolRoutes[0];
-const learningRoutes = [...routesQA,...schoolRoutes];
+// Freeze the paid route at five planets (routes.sql); the school route can grow.
+const routesQA = [...practiceRoutes,[coreRoute[0],coreRoute[1],corePlanets.slice(0,5).flatMap(planet=>planet.ids)]];
+const learningRoutes = [...practiceRoutes,...schoolRoutes];
 let activeRoute;
 const routeKey = profileKey("qa-evolution:route");
 
@@ -131,7 +134,7 @@ function suggestedRoute(saved,last,plan) {
   const route = learningRoutes.find(([, ,ids])=>ids[0]===saved);
   if (route && nextRouteMission(route[2])) return route;
   if (schoolRoutes.includes(route)) return schoolRoutes.find(([, ,ids])=>nextRouteMission(ids));
-  if (!last && !cleared.size) {
+  if (!last && !releasedIds.some(done)) {
     return assigned.length ? [tr("Captain’s assignments"),"",assigned] : coreRoute;
   }
 }
@@ -154,9 +157,8 @@ function renderResume() {
   if (route) {
     const [title,,ids] = route;
     const next = nextRouteMission(ids);
-    const count = ids.filter(done).length;
-    button.textContent = count || last
-      ? `${tr("Continue")} · ${title} (${count}/${ids.length}) · ${byId.get(next).name} →`
+    button.textContent = ids.some(id=>released(id) && done(id)) || last
+      ? `${tr("Continue")} · ${title} (${progressLabel(ids)}) · ${byId.get(next).name} →`
       : `${tr("Start")} · ${title} →`;
     button.onclick = ()=>launchRoute(title,ids,next);
   } else if (last) {
@@ -182,26 +184,29 @@ function showItinerary() {
   const el = $("itinerary");
   el.replaceChildren();
   const assigned = assignedMissions(reply);
-  const routes = [...schoolRoutes,...routesQA];
+  const routes = [...schoolRoutes,...practiceRoutes];
   if (assigned.length) routes.unshift([tr("Captain’s assignments"),tr("For a closed mission, we'll get training first."),assigned]);
   for (const [title,description,ids] of routes) {
     const row = node("section");
-    const next = ids.find(id=>released(id) && !done(id));
-    const first = next ?? ids.find(released);
+    const available = ids.filter(released);
+    const next = available.find(id=>!done(id));
+    const first = next ?? available[0];
     const start = first && reachableMission(first);
     const bar = node("progress");
-    bar.max = ids.length;
-    bar.value = ids.filter(done).length;
+    bar.max = available.length;
+    bar.value = available.filter(done).length;
     bar.setAttribute("aria-label",title);
     const list = node("details");
-    list.append(node("summary",`${tr("All missions")} · ${bar.value}/${bar.max}`));
+    list.append(node("summary",`${tr("All missions")} · ${progressLabel(ids)}`));
     for (const id of ids) {
       const button = lessonLink(id);
       button.onclick = () => launchRoute(title,ids,id);
       list.append(button);
     }
     const label = !next ? tr("✓ Replay") : start!==next ? tr("Preparation") : bar.value ? tr("Continue") : tr("Start");
-    row.append(node("h2",title),node("span",description),bar,
+    row.append(node("h2",title),node("span",description));
+    if (available.length) row.append(bar);
+    row.append(
       start ? action(`${label} · ${byId.get(start).title} →`,()=>launchRoute(title,ids,start)) : node("b",comingSoon),list);
     el.append(row);
   }
@@ -295,7 +300,7 @@ function chartGalaxy() {
   renderHangar();
   worlds.forEach((world,i)=>{
     const {title,ids} = world;
-    const count = ids.filter(done).length;
+    const count = ids.filter(id=>released(id) && done(id)).length;
     const next = ids.find(id=>!done(id)) ?? ids[0];
     const required = prerequisite(next);
     const planet = planetButton(i,title,count/ids.length,

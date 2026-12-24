@@ -43,15 +43,15 @@ function announce(text) {
 }
 function reportSummary(report,includeSOS=true) {
   const entries = Object.values(report.entries);
-  const passed = entries.filter(e=>e.passed).length;
+  const progress = progressLabel(releasedIds,id=>report.entries[id]?.passed);
   const sos = entries.filter(e=>e.sos).length;
   const last = Math.max(0,...entries.map(e=>e.last));
-  const checked = entries.filter(e=>e.check?.attempts);
+  const checked = releasedIds.map(id=>report.entries[id]).filter(e=>e?.check?.attempts);
   const results = checked.length ? ` · ${tr("Knowledge check")}: ${checked.filter(e=>e.check.passed).length}/${checked.length}` : "";
-  return `★ ${passed}/${lessons.length}${includeSOS ? ` · SOS: ${sos}` : ""}${results} · ${tr("Recent activity")}: ${when(last)}`;
+  return `★ ${progress}${includeSOS ? ` · SOS: ${sos}` : ""}${results} · ${tr("Recent activity")}: ${when(last)}`;
 }
 function reviewProgress(report,plan) {
-  const passed = Object.keys(report.entries).filter(id=>report.entries[id].passed);
+  const passed = releasedIds.filter(id=>report.entries[id]?.passed);
   const confirmed = passed.filter(id=>plan?.entries[id]?.status==="approved").length;
   const understood = confirmed+passed.filter(id=>plan?.entries[id]?.status==="understood").length;
   const box = node("div");
@@ -59,7 +59,7 @@ function reviewProgress(report,plan) {
   for (const [name,value] of [[tr("Completed"),passed.length],[tr("Understood"),understood],[tr("Confirmed"),confirmed]]) {
     const label = node("label",`${name} · ${value}`);
     const bar = node("progress");
-    bar.max = lessons.length;
+    bar.max = releasedIds.length;
     bar.value = value;
     label.append(bar);
     box.append(label);
@@ -73,7 +73,9 @@ function stats(el,report) {
     node("small",tr("Runs count attempts and intermediate steps before completion. Git counts simulator commands. Hints count how often a hint was opened. Older missions may lack statistics.")));
   const groups = node("div");
   groups.className = "crewGrid";
-  for (const [title,ids] of skills) {
+  for (const [title,missions] of skills) {
+    const ids = missions.filter(released);
+    if (!ids.length) continue;
     const count = ids.filter(id=>log[id]?.passed).length;
     const cell = node("div",`${title} · ${count}/${ids.length}`);
     const bar = node("progress");
@@ -110,8 +112,8 @@ function unreadReview() {
 
 function updateOrders() {
   renderResume();
-  const count = assignedMissions(reply).filter(id=>!done(id)).length;
-  const checks = Object.keys(reply?.entries ?? {}).filter(id=>reply.entries[id].request && needsCheck(id)).length;
+  const count = assignedMissions(reply).filter(id=>released(id) && !done(id)).length;
+  const checks = Object.keys(reply?.entries ?? {}).filter(id=>released(id) && reply.entries[id].request && needsCheck(id)).length;
   $("orders").hidden = !reply;
   $("orders").onclick = () => openBridge(false,"logFeedback");
   const labels = [];
@@ -188,7 +190,7 @@ function showLogOverview() {
     const start = action(`${tr("Continue")} →`,()=>route ? launchRoute(route[0],route[2],id) : openGame(id));
     start.className = "primaryCrew";
     hero.append(node("h2",byId.get(id).title),node("span",route ?
-      `${route[0]} · ${worldAt(id).title} · ${route[2].filter(done).length}/${route[2].length}` : worldAt(id).title),start);
+      `${route[0]} · ${worldAt(id).title} · ${progressLabel(route[2])}` : worldAt(id).title),start);
   } else hero.append(node("h2",comingSoon),action(tr("Course"),()=>showCourse()));
 
   const feedback = node("section");
@@ -197,7 +199,7 @@ function showLogOverview() {
   if (unread) feedback.append(node("b",`✦ ${tr("New reply")} · ${when(reply.updated)}`));
   else feedback.append(node("p",tr("No new replies.")));
   const reviews = Object.entries(reply?.entries ?? {});
-  const checks = reviews.filter(([id,r])=>r.request && needsCheck(id));
+  const checks = reviews.filter(([id,r])=>released(id) && r.request && needsCheck(id));
   if (checks.length) feedback.append(node("b",`${tr("Knowledge check")}: ${checks.length}`));
   const comments = reply ? recentComments(reply,reply) : [];
   for (const id of comments.slice(0,2)) {
@@ -242,7 +244,7 @@ function crewCardData() {
   const stage = schoolRoutes.findIndex(([, ,ids])=>!ids.every(done));
   return {pilot:journal.pilot,name:journal.name,hull,paint,
     stage:stage<0 ? schoolRoutes.length : stage,
-    achievements:badges.filter(([id])=>done(id)).length};
+    achievements:releasedBadges.filter(([id])=>done(id)).length};
 }
 
 async function showCrewDirectory() {
@@ -374,6 +376,36 @@ function flightStats(report,ids) {
   return {latest,sos,passed};
 }
 
+function missionStats(members,id) {
+  const entries = members.map(({report})=>report.entries[id]).filter(e=>e && (e.runs || e.hints || e.passed || e.sos || e.note));
+  const started = entries.length;
+  return {
+    started, passed:entries.filter(e=>e.passed).length,
+    average:started ? entries.reduce((n,e)=>n+e.runs,0)/started : null,
+    hinted:started ? entries.filter(e=>e.hints>0).length/started : null
+  };
+}
+
+function renderMissionStats(members) {
+  const table = node("table");
+  const header = table.createTHead().insertRow();
+  for (const label of [tr("Mission"),tr("Started"),tr("Passed"),tr("Average attempts"),tr("With hints")]) {
+    header.append(node("th",label));
+  }
+  const body = table.createTBody();
+  for (const id of releasedIds) {
+    const {started,passed,average,hinted} = missionStats(members,id);
+    const row = body.insertRow();
+    const link = node("a",byId.get(id).title);
+    link.href = `#mission=${id}`;
+    row.insertCell().append(link);
+    for (const value of [started,passed,started ? average.toFixed(1) : "—",started ? `${Math.round(hinted*100)}%` : "—"]) {
+      row.insertCell().textContent = value;
+    }
+  }
+  $("missionStats").replaceChildren(table);
+}
+
 let fleetWorld;
 function showFleet(members) {
   $("fleet").hidden = !members.length;
@@ -397,13 +429,16 @@ function showFleet(members) {
       .map(({report,reply})=>({report,reply,name:report.name || report.github || report.pilot.slice(0,6),
         location:flightStats(report,Object.keys(report.entries)).latest}));
     if (!pilots.length) return;
+    renderMissionStats(pilots);
     worlds.forEach((world,i)=>{
       const rows = pilots.map(p=>({...p,...flightStats(p.report,world.ids)}));
       const here = rows.filter(p=>world.ids.includes(p.location));
       const alerts = rows.filter(p=>p.sos).length;
       const count = rows.reduce((sum,p)=>sum+p.passed,0);
       const total = world.ids.length*rows.length;
-      const button = planetButton(i,world.title,count/total,`★ ${count}/${total}${alerts ? ` · SOS: ${alerts}` : ""}`);
+      const available = released(world.ids[0]);
+      const stars = available ? `★ ${count}/${total}` : comingSoon;
+      const button = planetButton(i,world.title,available ? count/total : 0,`${stars}${alerts ? ` · SOS: ${alerts}` : ""}`);
       button.setAttribute("aria-pressed",world===fleetWorld);
       if (here.length) button.append(node("span",`↗ ${here[0].name}${here.length>1 ? ` +${here.length-1}` : ""}`));
       button.onclick = () => {
@@ -417,7 +452,7 @@ function showFleet(members) {
       for (const {report,reply,name,sos,latest,passed,location} of rows) {
         const approved = world.ids.filter(id=>report.entries[id]?.passed && reply.entries[id]?.status==="approved").length;
         const id = sos || latest || world.ids.find(id=>!report.entries[id]?.passed) || world.ids[0];
-        const label = `${name} · ${report.pilot.slice(0,6)} · ★ ${passed}/${world.ids.length} · ${tr("Confirmed")}: ${approved}`;
+        const label = `${name} · ${report.pilot.slice(0,6)} · ${available ? `★ ${passed}/${world.ids.length} · ${tr("Confirmed")}: ${approved}` : comingSoon}`;
         const activity = latest ? `${latest===location ? "↗ " : ""}${byId.get(latest).title} · ${when(report.entries[latest].last)}` : tr("No date of activity");
         detail.append(action(`${label}\n${activity}\n${sos ? "SOS" : tr("Review mission")} · ${byId.get(id).title} →`,()=>{
           showReview(report.pilot,id);
@@ -457,7 +492,7 @@ function showRoster(lesson) {
   if (!$("sosDeck").hidden) showSignals(members);
   const entries = members.flatMap(({report})=>Object.values(report.entries));
   $("crewCount").textContent = members.length;
-  $("victories").textContent = entries.filter(item=>item.passed).length;
+  $("victories").textContent = members.reduce((sum,{report})=>sum+releasedIds.filter(id=>report.entries[id]?.passed).length,0);
   $("unanswered").textContent = pendingRequests(members).length;
   $("signalCount").textContent = entries.filter(item=>item.sos).length;
   $("signalCount").classList.toggle("alert",entries.some(item=>item.sos));
@@ -521,6 +556,7 @@ function showCrewPage() {
     bar.className = "fleetLine";
     bar.setAttribute("aria-hidden","true");
     for (const w of worlds) {
+      if (!released(w.ids[0])) continue;
       const sector = node("i");
       const count = w.ids.filter(id=>report.entries[id]?.passed).length;
       const approved = w.ids.filter(id=>plan.entries[id]?.status==="approved").length;
@@ -657,6 +693,7 @@ function showReview(pilot,lesson,scroll=true) {
       const request = node("p",`${answeredSOS(item,review) ? tr("SOS · Reply saved") : tr("SOS · Waiting for help")} · ${when(item.sosAt ?? item.last)}`);
       request.className = "requestLabel";
       notes.append(request);
+      displaySOSAttachment(notes,item.sosAttachment);
     }
     notes.append(node("p",item?.note || tr("No explanation")));
     if (item?.check) notes.append(node("p",checkSummary(item.check)));
@@ -734,7 +771,7 @@ function showReview(pilot,lesson,scroll=true) {
   saved.id = "reviewMessage";
   const presets = node("details");
   presets.append(node("summary",tr("Assign entire route")));
-  for (const [title,description,ids] of [coreRoute,...routesQA]) {
+  for (const [title,description,ids] of [coreRoute,...practiceRoutes]) {
     const pending = ids.filter(id=>released(id) && !report.entries[id]?.passed && !plan.entries[id]?.assigned);
     const button = action(`${title} · ${ids.some(released) ? `+${pending.length}` : comingSoon}`,()=>{
       if (pending.some(id=>reviewDrafts.has(draftId(pilot,id)))) {

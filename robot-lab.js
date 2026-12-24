@@ -148,7 +148,7 @@ function escapeTrials(zone,n) {
   switch (zone) {
     case 0: return [
       trial("Power the wheels with the spare cell.",["spare"],"energy","let energy = 0;",[[[a],a],[[b],b]]),
-      trial("Save the original signal in backup before the reset.",["signal"],"backup","signal = 0;\nconst backup = signal;",[[[x],x],[[x+1],x+1]]),
+      blackoutTask(trial("Save signal in backup, then call blackout() once to reset signal.",["signal"],"backup","blackout();\nconst backup = signal;",[[[x],x],[[x+1],x+1]]),"signal","backup",false),
       trial("Swap the two navigation chips. Keep both IDs.",["left","right"],"[left,right]","left = right;\nright = left;",[[[x,a],[a,x]],[[b,0],[0,b]]])
     ];
     case 1: return [
@@ -249,7 +249,7 @@ function robotBoss(dialog,zone,revision,submitScore) {
         }
       } catch (error) {
         if (signal.aborted) return;
-        board.status.textContent = error.message;
+        board.status.textContent = explainCodeError(error.message,input.value);
         input.readOnly = submit.disabled = false;
       }
     });
@@ -269,7 +269,7 @@ function stepSource(game,lines,index) {
     const match = line.match(/^\s*(?:(?:let|const|var)\s+)?([a-zA-Z_$][\w$]*)\s*=(?!=)/);
     if (match) names.add(match[1]);
   }
-  return game.wrap(`${lines.slice(0,index+1).join("\n")}\nreturn {${[...names].join(",")}};`);
+  return (game.stepWrap ?? game.wrap)(`${lines.slice(0,index+1).join("\n")}\nreturn {${[...names].join(",")}};`);
 }
 
 function trainingField(game,input) {
@@ -335,7 +335,7 @@ function trainingField(game,input) {
       line = (line+1)%lines.length;
       $("feedback").textContent = "";
     } catch (error) {
-      if (!run.signal.aborted) $("feedback").textContent = stepping ? `${tr("One assignment per line")} · ${error.message}` : error.message;
+      if (!run.signal.aborted) $("feedback").textContent = explainCodeError(error.message,stepping ? lines[line] : input.value);
     } finally {
       if (activeRun===run) {
         activeRun = undefined;

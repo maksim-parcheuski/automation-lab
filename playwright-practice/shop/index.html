@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Supply</title>
+<style>
+  body { max-width: 36rem; margin: 5vh auto; padding: 1rem; font: 1rem/1.6 system-ui; background: #101828; color: white; }
+  section { background: #1e293b; padding: 1rem; border-radius: 1rem; margin-bottom: 1rem; }
+  h2 { margin: 0; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .5rem; }
+  ul { padding: 0; }
+  input, button { font: inherit; padding: .4rem; border: none; border-radius: .4rem; }
+  button { background: #67e8f9; color: #101828; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  strong { color: #67e8f9; }
+</style>
+<main>
+  <h1>Orbit Supply</h1>
+  <section aria-label="Catalog">
+    <h2>Catalog</h2>
+    <ul id="catalog"></ul>
+  </section>
+  <section aria-label="Cart">
+    <h2>Cart</h2>
+    <ul id="cart"></ul>
+    <form>
+      <label>Coupon <input name="coupon" size="10"></label>
+      <button>Apply</button>
+    </form>
+    <p>Total: <strong data-testid="total"></strong></p>
+    <button id="checkout">Checkout</button>
+    <p role="status"></p>
+  </section>
+</main>
+<script type="module" src="/shop.js"></script>
+</html>

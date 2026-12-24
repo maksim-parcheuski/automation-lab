@@ -51,6 +51,10 @@
   </template>
 </head>
 <body hidden>
+  <aside id="staleTab" role="alert" hidden>
+    <span></span>
+    <button>Reload</button>
+  </aside>
   <header>
     <strong><span class="mark" aria-hidden="true">»</span> Automation Lab</strong>
     <div class="sessionTools"><span id="score"></span>
@@ -226,6 +230,7 @@
             <small>★ Passed missions · ↗ Last reported activity, not online status. Select a planet to review.</small>
             <div id="fleetPlanets"></div>
             <div id="fleetDetail" tabindex="-1"></div>
+            <div id="missionStats"></div>
           </div>
         </div>
         <div class="console" id="sosDeck" hidden>
@@ -316,6 +321,7 @@
           </div>
           <textarea id="reflection" maxlength="1200" placeholder="How does your solution work or where did you get stuck?" aria-label="Explanation or question"></textarea>
           <small id="sosHelp"></small>
+          <div id="sosAttachment"></div>
           <div class="crewLinks">
             <button id="sos" aria-describedby="sosHelp"></button>
             <button id="shareSOS" hidden>Open flight log →</button>

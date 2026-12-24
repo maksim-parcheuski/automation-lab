@@ -9,6 +9,75 @@ const validTime = n => Number.isSafeInteger(n) && n>=0 && n<=8640000000000000;
 const validText = (s,max) => typeof s==="string" && s.length<=max;
 const isRecord = value => !!value && typeof value==="object" && !Array.isArray(value);
 
+function validSOSAttachment(value) {
+  return isRecord(value) && Object.keys(value).length===2 &&
+    validText(value.code,20000) && validText(value.error,1000);
+}
+
+function sosSnapshot(id) {
+  if (!byId.has(id)) return;
+  if (id===current) {
+    const editor = controls.querySelector(".js-editor textarea");
+    if (editor) return {code:editor.value,error:editor.sosError ?? ""};
+  }
+  try {
+    const code = pilotStorage.getItem(profileKey(`qa-evolution:code:${id}`));
+    if (code!==null) return {code,error:""};
+  } catch (error) { storageError(error); }
+}
+
+function displaySOSAttachment(host,snapshot) {
+  if (!validSOSAttachment(snapshot)) return;
+  const details = node("details");
+  details.append(node("summary",tr("SOS snapshot · code and last error")),node("pre",snapshot.code));
+  if (snapshot.error) details.append(node("pre",snapshot.error));
+  host.append(details);
+}
+
+function sosConsent(host,snapshot) {
+  host.replaceChildren();
+  if (!snapshot) return;
+  if (!validSOSAttachment(snapshot)) {
+    host.append(node("small",tr("Code exceeds 20,000 characters. Shorten it to attach a snapshot.")));
+    return;
+  }
+  const label = node("label");
+  const input = node("input");
+  input.type = "checkbox";
+  label.append(input,tr("Attach this code and last error to this SOS. Remove secrets first."));
+  host.append(label);
+  displaySOSAttachment(host,snapshot);
+  return ()=>input.checked ? snapshot : undefined;
+}
+
+function toggleSOS(entry,snapshot,captain) {
+  entry.sos = !entry.sos;
+  delete entry.sosAttachment;
+  delete entry.sosCaptain;
+  if (!entry.sos) delete entry.sosAt;
+  else if (snapshot) {
+    entry.sosAttachment = snapshot;
+    if (captain) entry.sosCaptain = captain;
+  }
+}
+
+function confirmReport(captain,question) {
+  const snapshots = Object.entries(journal.entries).filter(([,item])=>
+    item.sos && item.sosAttachment && (!item.sosCaptain || item.sosCaptain===captain));
+  const message = [question,`${tr("Captain")}: ${captain}`];
+  if (snapshots.length) message.push(tr("SOS snapshot · code and last error"),...snapshots.map(([id])=>lessonName(id)));
+  if (!confirm(message.join("\n"))) return false;
+  const pending = snapshots.filter(([,item])=>!item.sosCaptain);
+  if (pending.length) {
+    for (const [,item] of pending) item.sosCaptain = captain;
+    if (!saveJournal()) {
+      for (const [,item] of pending) delete item.sosCaptain;
+      throw new Error($("notice").textContent);
+    }
+  }
+  return true;
+}
+
 function checkPacket(data,type) {
   if (!isRecord(data) || data.version!==1 || data.type!==type || typeof data.pilot!=="string" || !uuidPattern.test(data.pilot) ||
       !validTime(data.updated) || !isRecord(data.entries) ||
@@ -24,6 +93,8 @@ function checkPacket(data,type) {
         (item.firstHinted===undefined || (item.passed && typeof item.firstHinted==="boolean")) &&
         (item.revision===undefined || (item.passed && validRevision(item.revision))) &&
         typeof item.sos==="boolean" && (item.sosAt===undefined || validTime(item.sosAt)) && validText(item.note,1200) &&
+        (item.sosAttachment===undefined || (item.sos && item.sosAt && validSOSAttachment(item.sosAttachment))) &&
+        (item.sosCaptain===undefined || (item.sosAttachment && typeof item.sosCaptain==="string" && uuidPattern.test(item.sosCaptain))) &&
         (item.check===undefined || validCheck(item.check)) &&
         (item.code===undefined || validText(item.code,20000))
       : typeof item.assigned==="boolean" && validText(item.comment,1200) &&
@@ -48,13 +119,17 @@ function newEntry() {
   return {runs:0,hints:0,last:0,passed:0,note:"",sos:false};
 }
 
-function reportFor(log,includeCode) {
+function reportFor(log,includeCode,captain) {
   const entries = {};
   for (const [id,{runs,hints,last,passed,note,sos,sosAt,code}] of Object.entries(log.entries)) {
     entries[id] = {runs,hints,last,passed,note,sos};
     if (log.entries[id].firstHinted!==undefined) entries[id].firstHinted = log.entries[id].firstHinted;
     if (log.entries[id].check) entries[id].check = {...log.entries[id].check};
     if (sos && sosAt) entries[id].sosAt = sosAt;
+    const {sosAttachment,sosCaptain} = log.entries[id];
+    if (sos && sosAt && captain && captain===sosCaptain && validSOSAttachment(sosAttachment)) {
+      entries[id].sosAttachment = {...sosAttachment};
+    }
     if (includeCode && code!==undefined) entries[id].code = code;
   }
   return {...newPacket("report",log.pilot),name:log.name,updated:log.updated,entries};
@@ -141,7 +216,7 @@ function renderSOS(error="") {
   catch (e) { error = e.message; }
   $("sos").textContent = active ? tr("Close SOS") : link ? tr("Send SOS") : tr("Add SOS to report");
   $("sosHelp").textContent = link
-    ? tr("Describe the problem above. Automatic reporting shares your notes and SOS with the captain without your code.")
+    ? tr("Your captain receives notes and SOS automatically. Only attached snapshots include code.")
     : tr("Describe the problem above. Automatic reports are off. Add SOS, then share the report from your flight log.");
   $("shareSOS").hidden = !!link && !error;
   $("sosStatus").textContent = error || (!active ? "" : !link ? tr("SOS is in your local report. Share it with the captain.")
@@ -150,9 +225,23 @@ function renderSOS(error="") {
 
 function openNote() {
   renderSOS();
+  renderPersonalAttachment();
   $("logNote").showModal();
   $("askCaptain").setAttribute("aria-expanded","true");
   $("reflection").focus();
+}
+
+let personalConsent;
+function renderPersonalAttachment() {
+  const host = $("sosAttachment");
+  const item = journal.entries[current];
+  personalConsent = undefined;
+  host.replaceChildren();
+  if (!item?.sos) personalConsent = sosConsent(host,sosSnapshot(current));
+  else if (item.sosAttachment) {
+    displaySOSAttachment(host,item.sosAttachment);
+    host.append(node("small",tr("Close SOS to remove this snapshot. Reopen to attach a new one.")));
+  }
 }
 
 function startLog(game) {
@@ -172,7 +261,11 @@ function startLog(game) {
   };
   $("askCaptain").setAttribute("aria-controls",activeRoute?.project ? "projectChannel" : "logNote");
   $("noteTitle").textContent = activeRoute?.project ? tr("Personal flight log · Not the project channel") : tr("Flight log · Ask for help (SOS)");
-  log.onclose = ()=>$("askCaptain").setAttribute("aria-expanded","false");
+  log.onclose = ()=>{
+    personalConsent = undefined;
+    $("sosAttachment").replaceChildren();
+    $("askCaptain").setAttribute("aria-expanded","false");
+  };
   $("shareSOS").onclick = () => {
     log.close();
     openBridge(false,"logAccount");
@@ -180,7 +273,12 @@ function startLog(game) {
       : tr("Sign in and send the report using your captain’s ID."));
   };
   $("sos").onclick = () => {
-    const saved = recordActivity(item=>item.sos=!item.sos);
+    const snapshot = personalConsent?.();
+    let captain;
+    try { if (snapshot) captain = subscription()?.captain; }
+    catch (error) { renderSOS(error.message); return; }
+    const saved = recordActivity(item=>toggleSOS(item,snapshot,captain));
+    if (log.open) renderPersonalAttachment();
     showMissionReview();
     renderSOS(saved ? "" : $("notice").textContent);
     if (!journal.entries[current].sos && saved && !$("shareSOS").hidden) {

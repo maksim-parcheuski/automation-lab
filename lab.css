@@ -140,6 +140,8 @@ select{appearance:none;padding-right:34px;max-width:100%;min-width:0;
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
 #title:focus{outline:none}
+#staleTab{position:fixed;inset:0 0 auto;z-index:1000;display:flex;align-items:center;justify-content:center;gap:16px;padding:16px;background:#692739;color:white}
+#staleTab button{flex:none;background:white;color:#441223}
 #mapTitle:focus{outline:none}
 #worlds,.profile{display:grid;gap:18px;grid-template-columns:repeat(3,1fr)}
 #worlds button,.profile section{border-radius:22px;border:1px solid var(--edge);background:#1c1c2f;padding:22px;min-width:0;text-align:left}
